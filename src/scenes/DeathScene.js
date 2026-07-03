@@ -4,6 +4,8 @@ import { createParallaxStarfield, renderParallaxStarfield } from '../render/star
 import { createSimpleMenuButton, layoutDeathScreen, startNewGame } from '../shop/menu.js'
 import { getActiveGamepad } from '../input/gamepad.js'
 import { pollDirectionalMenuGamepadAction } from '../input/menuNavigation.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 
 class DeathScene extends Phaser.Scene {
   constructor () {
@@ -50,6 +52,9 @@ class DeathScene extends Phaser.Scene {
     })
 
     this.deathGamepadNavState = { actionWasDown: false }
+
+    getAudio(this)?.stopMusic(600)
+    getAudio(this)?.playSfx(AUDIO_KEYS.DEATH_STING)
 
     this.scale.on('resize', this.onDeathResize, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

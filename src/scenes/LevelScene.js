@@ -16,6 +16,9 @@ import { pauseMethods } from '../level/pause.js'
 import { devMenuMethods } from '../level/devMenu.js'
 import { nanobotMethods } from '../level/nanobots.js'
 import { destructionMethods } from '../level/destruction.js'
+import { gravityWellMethods } from '../level/gravityWells.js'
+import { gasCloudMethods } from '../level/gasClouds.js'
+import { audioMethods } from '../level/audio.js'
 import { coreMethods } from '../level/core.js'
 import { shipTransitionMethods } from '../level/shipTransition.js'
 
@@ -60,6 +63,9 @@ Object.assign(
   devMenuMethods,
   nanobotMethods,
   destructionMethods,
+  gravityWellMethods,
+  gasCloudMethods,
+  audioMethods,
   coreMethods,
   shipTransitionMethods
 )

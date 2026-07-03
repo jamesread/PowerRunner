@@ -20,12 +20,15 @@ import {
 import {
   drawAsteroid,
   getAsteroidColorsForResource,
+  UNIDENTIFIED_ASTEROID_COLORS,
   getRandomAsteroidResourceType,
   getAsteroidMineralCapacity,
   getAsteroidHullRadius,
   getAsteroidInteractionRadius,
   getAsteroidMaxHullRadius
 } from '../render/asteroid.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 
 export const asteroidFieldMethods = {
   initMiningField () {
@@ -268,9 +271,10 @@ export const asteroidFieldMethods = {
     const resourceType = options.resourceType ?? null
     const resourceUnits = options.resourceUnits ?? (isFragment ? 1 : 0)
     const seedOffset = options.seedOffset ?? Math.random() * 10
-    const colors = isHazard
+    const resourceColors = isHazard
       ? { base: 0xb63a2f, edge: 0x4b0f0f, crater: 0xe06a3d }
       : getAsteroidColorsForResource(resourceType ?? 'iron')
+    const colors = UNIDENTIFIED_ASTEROID_COLORS
 
     const asteroid = this.add.graphics()
     asteroid.radius = radius
@@ -283,12 +287,15 @@ export const asteroidFieldMethods = {
       : Math.max(4, Math.round(radius * 0.35))
     asteroid.seedOffset = seedOffset
     asteroid.hullRadius = getAsteroidHullRadius(radius, seedOffset)
+    asteroid.resourceColors = resourceColors
     asteroid.asteroidColors = colors
     asteroid.mineralsTotal = getAsteroidMineralCapacity(radius, isHazard, isFragment)
     asteroid.mineralsRemaining = asteroid.mineralsTotal
     asteroid.isDepleted = false
     asteroid.isScanned = false
+    asteroid.isIdentified = false
     asteroid.mineralsRevealed = false
+    asteroid.drillHeat = 0
 
     drawAsteroid(asteroid, 0, 0, radius, colors, seedOffset)
     this.physics.world.enable(asteroid)
@@ -381,6 +388,7 @@ export const asteroidFieldMethods = {
       : {}
 
     this.removeAsteroidFromField(asteroid)
+    getAudio(this)?.playSfx(AUDIO_KEYS.ASTEROID_FRACTURE)
     asteroid.destroy()
 
     if (radius > LARGE_RADIUS + 8) {
@@ -508,8 +516,34 @@ export const asteroidFieldMethods = {
       return
     }
 
-    const colors = asteroid.isDepleted ? DEPLETED_ASTEROID_COLORS : asteroid.asteroidColors
+    let colors = asteroid.asteroidColors
+    if (asteroid.isDepleted) {
+      colors = DEPLETED_ASTEROID_COLORS
+    } else if (!asteroid.isIdentified) {
+      colors = UNIDENTIFIED_ASTEROID_COLORS
+    } else if (asteroid.isHazard) {
+      colors = asteroid.resourceColors ?? { base: 0xb63a2f, edge: 0x4b0f0f, crater: 0xe06a3d }
+    } else if (asteroid.resourceColors) {
+      colors = asteroid.resourceColors
+    }
+
     drawAsteroid(asteroid, 0, 0, asteroid.radius, colors, asteroid.seedOffset ?? 0)
+  },
+
+  identifyAsteroid (asteroid) {
+    if (!asteroid?.active || asteroid.isIdentified) {
+      return
+    }
+
+    asteroid.isIdentified = true
+    asteroid.isScanned = true
+    getAudio(this)?.playSfx(AUDIO_KEYS.ASTEROID_IDENTIFIED)
+    asteroid.asteroidColors = asteroid.resourceColors ??
+      (asteroid.isHazard
+        ? { base: 0xb63a2f, edge: 0x4b0f0f, crater: 0xe06a3d }
+        : getAsteroidColorsForResource(asteroid.resourceType ?? 'iron'))
+    this.refreshAsteroidVisual(asteroid)
+    this.revealAsteroidMinerals(asteroid)
   },
 
   ensureAsteroidMineralLabel (asteroid) {
@@ -547,7 +581,7 @@ export const asteroidFieldMethods = {
   },
 
   shouldShowScannedAsteroidNav (asteroid) {
-    if (!asteroid?.active || !asteroid.isScanned) {
+    if (!asteroid?.active || !asteroid.isScanned || !asteroid.isIdentified) {
       return false
     }
 

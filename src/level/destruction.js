@@ -1,6 +1,8 @@
 import { Phaser } from '../phaser.js'
 import { SHIP_DESTRUCTION_MS } from '../constants/player.js'
 import { drawPlayerShipDebrisShard, SHIP_DEBRIS_SHARDS } from '../render/player.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 
 export const destructionMethods = {
   beginShipDestruction () {
@@ -10,6 +12,8 @@ export const destructionMethods = {
 
     this.isShipDestroying = true
     window.gameState.playerCurrentHealth = 0
+    getAudio(this)?.stopAllLoops()
+    getAudio(this)?.playSfx(AUDIO_KEYS.SHIP_DESTROYED)
 
     this.releaseGrapple()
     this.clearPlacedCharges()

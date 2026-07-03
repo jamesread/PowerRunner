@@ -1,7 +1,10 @@
 import { Phaser } from '../phaser.js'
 import { resetCargo } from '../state/economy.js'
 import { prepareShipForUndock } from '../state/ship.js'
+import { awardLevelCompleteScore } from '../utils/score.js'
 import { startMothershipTransition } from '../game/transitions.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 
 export const runMethods = {
   initDirectorState () {
@@ -19,6 +22,9 @@ export const runMethods = {
     if (this.isReturningToMothership || this.isShipTransitionActive) {
       return
     }
+
+    awardLevelCompleteScore(this.level)
+    getAudio(this)?.playSfx(AUDIO_KEYS.DOCK_CLAMP)
 
     this.beginReturnShipTransition((mothershipStart) => {
       startMothershipTransition(this, 'level', {
@@ -47,11 +53,17 @@ export const runMethods = {
     }
 
     this.clearAsteroids()
+    this.clearGravityWells()
+    this.clearGasClouds()
     this.releaseGrapple()
     this.resetScannerState()
     this.clearPlacedCharges()
     this.initMiningField()
+    this.initGravityWells()
+    this.initGasClouds()
     this.fixHudToCamera()
+    this._audioDockApproachPlayed = false
+    getAudio(this)?.playSfx(AUDIO_KEYS.LEVEL_START)
   },
 
   getDirectorWaveBalance () {

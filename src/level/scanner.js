@@ -6,6 +6,8 @@ import { getActiveGamepad, isGamepadScannerHeld } from '../input/gamepad.js'
 import { getScannerRange, getScannerMarkerColor } from '../utils/tools.js'
 import { worldToScreenPoint, isScreenPointVisible, getScreenEdgePointFromAngle } from '../utils/geometry.js'
 import { SPACE_ACCENT_COLOR } from '../constants/theme.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 
 export const scannerMethods = {
   createScannerHud () {
@@ -112,6 +114,9 @@ export const scannerMethods = {
     this.scanPulseRange = getScannerRange(scannerLevel)
     this.scanRevealRadius = 0
     this.scannedAsteroids = []
+    getAudio(this)?.stopLoop(AUDIO_KEYS.SCANNER_CHARGE)
+    this._audioScannerCharging = false
+    getAudio(this)?.playSfx(AUDIO_KEYS.SCANNER_PULSE)
 
     for (const asteroid of this.asteroids) {
       if (asteroid) {
@@ -151,8 +156,7 @@ export const scannerMethods = {
 
       const dist = Math.hypot(asteroid.x - this.player.x, asteroid.y - this.player.y)
       if (dist <= this.scanRevealRadius) {
-        asteroid.isScanned = true
-        this.revealAsteroidMinerals(asteroid)
+        this.identifyAsteroid(asteroid)
         this.scannedAsteroids.push(asteroid)
       }
     }

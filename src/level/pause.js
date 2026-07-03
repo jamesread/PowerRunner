@@ -6,6 +6,8 @@ import {
   pollDirectionalMenuGamepadAction
 } from '../input/menuNavigation.js'
 import { SPACE_BG_COLOR } from '../constants/theme.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 
 export const pauseMethods = {
   createPauseMenu () {
@@ -39,13 +41,8 @@ export const pauseMethods = {
     this.pauseBtnResume = createSimpleMenuButton(this, 0, 0, 'Resume', () => {
       this.setPaused(false)
     }, { width: 300 })
-    this.pauseBtnQuit = createSimpleMenuButton(this, 0, 0, 'Return to Mothership', () => {
-      this.quitLevelFromPause()
-    }, { width: 300 })
-    this.pauseBtnQuit.btn.setFillStyle(0x3a4f66)
-    this.pauseBtnQuit.btn.setStrokeStyle(2, 0x8fa6bd, 0.9)
 
-    for (const item of [this.pauseBtnResume, this.pauseBtnQuit]) {
+    for (const item of [this.pauseBtnResume]) {
       item.btn.setScrollFactor(0)
       item.text.setScrollFactor(0)
       item.shadow.setScrollFactor(0)
@@ -54,17 +51,14 @@ export const pauseMethods = {
       item.shadow.setDepth(depth + 1)
     }
 
-    this.pauseMenuButtons = [this.pauseBtnResume.btn, this.pauseBtnQuit.btn]
+    this.pauseMenuButtons = [this.pauseBtnResume.btn]
     this.pauseMenuItems = [
       this.pauseOverlay,
       this.pauseTitle,
       this.pauseHint,
       this.pauseBtnResume.shadow,
       this.pauseBtnResume.btn,
-      this.pauseBtnResume.text,
-      this.pauseBtnQuit.shadow,
-      this.pauseBtnQuit.btn,
-      this.pauseBtnQuit.text
+      this.pauseBtnResume.text
     ]
 
     this.pauseMenuKeys = this.input.keyboard.addKeys({
@@ -98,15 +92,10 @@ export const pauseMethods = {
     this.pauseOverlay.setPosition(cx, cy)
     this.pauseOverlay.setSize(width, height)
     this.pauseTitle.setPosition(cx, cy - 118)
-    this.pauseHint.setPosition(cx, cy + 118)
-
-    this.pauseBtnResume.btn.setPosition(cx, cy - 24)
-    this.pauseBtnResume.text.setPosition(cx, cy - 24)
-    this.pauseBtnResume.shadow.setPosition(cx + 2, cy - 21)
-
-    this.pauseBtnQuit.btn.setPosition(cx, cy + 44)
-    this.pauseBtnQuit.text.setPosition(cx, cy + 44)
-    this.pauseBtnQuit.shadow.setPosition(cx + 2, cy + 47)
+    this.pauseHint.setPosition(cx, cy + 72)
+    this.pauseBtnResume.btn.setPosition(cx, cy + 10)
+    this.pauseBtnResume.text.setPosition(cx, cy + 10)
+    this.pauseBtnResume.shadow.setPosition(cx + 2, cy + 13)
   },
 
   setPauseMenuVisible (visible) {
@@ -116,15 +105,14 @@ export const pauseMethods = {
   },
 
   applyPauseButtonSelection (btn, selected) {
-    const isQuit = btn === this.pauseBtnQuit.btn
     if (selected) {
       btn.setStrokeStyle(3, 0xd6ecff, 1)
-      btn.setFillStyle(isQuit ? 0x4d6580 : 0x3f7b49)
+      btn.setFillStyle(0x3f7b49)
       return
     }
 
-    btn.setStrokeStyle(2, isQuit ? 0x8fa6bd : 0x3f7b49, 0.9)
-    btn.setFillStyle(isQuit ? 0x3a4f66 : 0x2b5e35)
+    btn.setStrokeStyle(2, 0x3f7b49, 0.9)
+    btn.setFillStyle(0x2b5e35)
   },
 
   movePauseSelectionDirection (direction) {
@@ -144,12 +132,7 @@ export const pauseMethods = {
   },
 
   activatePauseSelection () {
-    if (this.selectedPauseButtonIndex === 0) {
-      this.setPaused(false)
-      return
-    }
-
-    this.quitLevelFromPause()
+    this.setPaused(false)
   },
 
   pollPauseGamepad (delta, pad) {
@@ -191,6 +174,8 @@ export const pauseMethods = {
     this.setPauseMenuVisible(paused)
 
     if (paused) {
+      getAudio(this)?.playSfx(AUDIO_KEYS.UI_PAUSE_OPEN)
+      getAudio(this)?.pauseMusicAndLoops()
       this.physics.world.pause()
       this.tweens.pauseAll()
       this.applyPauseButtonSelection(this.pauseMenuButtons[this.selectedPauseButtonIndex], true)
@@ -199,6 +184,8 @@ export const pauseMethods = {
       return
     }
 
+    getAudio(this)?.playSfx(AUDIO_KEYS.UI_PAUSE_CLOSE)
+    getAudio(this)?.resumeMusicAndLoops()
     this.physics.world.resume()
     this.tweens.resumeAll()
   },
@@ -209,13 +196,5 @@ export const pauseMethods = {
     }
 
     this.setPaused(!this.isPaused)
-  },
-
-  quitLevelFromPause () {
-    this.isPaused = false
-    this.setPauseMenuVisible(false)
-    this.physics.world.resume()
-    this.tweens.resumeAll()
-    this.quitLevel()
   }
 }

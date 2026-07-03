@@ -1,6 +1,7 @@
 import { Phaser } from './phaser.js'
 
 import { GameState } from './state/GameState.js'
+import { BootScene } from './scenes/BootScene.js'
 import { MothershipScene } from './scenes/MothershipScene.js'
 import { LevelScene } from './scenes/LevelScene.js'
 import { DeathScene } from './scenes/DeathScene.js'
@@ -10,7 +11,7 @@ export function main () {
     type: Phaser.AUTO,
     parent: 'gamearea',
     backgroundColor: '#05070d',
-    scene: [MothershipScene, LevelScene, DeathScene],
+    scene: [BootScene, MothershipScene, LevelScene, DeathScene],
     scale: {
       mode: Phaser.Scale.RESIZE,
       autoCenter: Phaser.Scale.CENTER_BOTH
@@ -19,9 +20,6 @@ export function main () {
       gamepad: true
     },
     autoRound: true,
-    audio: {
-      disableWebAudio: true
-    },
     physics: {
       default: 'arcade',
       arcade: {
