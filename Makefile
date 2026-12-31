@@ -1,7 +1,7 @@
 DATE := $(shell date +%s)
 IMAGE := ghcr.io/jamesread/powerrunner:$(DATE)
 
-.PHONY: frontend image container publish
+.PHONY: frontend image container publish screenshots
 
 frontend:
 	npm ci
@@ -19,3 +19,6 @@ container: image
 
 publish: image
 	docker push $(IMAGE)
+
+screenshots:
+	$(MAKE) -wC var/marketing/screenshots

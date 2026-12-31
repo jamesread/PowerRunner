@@ -1,0 +1,20 @@
+{
+  "midgame": {
+    "_comment": "Fictional mid-game save: upgrades bought in this order through the tech tree buttons, then the resources and level shown in the HUD.",
+    "level": 9,
+    "hullCurrent": 170,
+    "resources": { "iron": 64, "helium3": 37, "crystal": 15 },
+    "purchases": [
+      "speed", "speed", "speed",
+      "health", "health",
+      "tractor", "tractor",
+      "scanner", "scanner",
+      "grapple",
+      "drill", "drill",
+      "cargo",
+      "fuel",
+      "battery",
+      "explosive"
+    ]
+  }
+}
