@@ -109,8 +109,15 @@ import { drawPlayerShipIcon, getPlayerShipMetrics } from '../render/player.js'
   BATTERY_SCAN_PULSE_DRAIN_MULT,
   BATTERY_RECHARGE_PCT_PER_SEC
 } from '../constants/player.js'
+import { MOTHERSHIP_SHIELD_RADIUS } from '../constants/asteroids.js'
 import { consumeBattery, getScannerBatteryDrainRate, getNanobotBatteryDrainRate } from '../state/ship.js'
 import { getBatteryRechargeFuelPerPct, getGrappleBatteryDrainRate } from '../utils/upgrades.js'
+import { getBatteryChargePercent } from '../utils/hudFormat.js'
+import {
+  getDockClosureInfo,
+  getFuelLostGraceDecayMultiplier,
+  applyDistressTow
+} from '../utils/fuelRescue.js'
 `,
   'nanobots.js': `import { getNanobotRepairRate } from '../state/ship.js'
 `,
@@ -123,11 +130,17 @@ import { worldToScreenPoint, isScreenPointVisible, getScreenEdgePointFromAngle }
 import { SPACE_ACCENT_COLOR } from '../constants/theme.js'
 `,
   'hud.js': `import { Phaser } from '../phaser.js'
+import { RESOURCE_TYPES } from '../constants/resources.js'
+import { getCargoAmount } from '../state/economy.js'
 import {
   createHudText,
-  syncHudTextBox
+  placeHudBox,
+  getHudBoxNaturalWidth,
+  getHudBoxBottom,
+  getYClearOfHudBoxes
 } from '../ui/hud.js'
-import { createResourceHudBoxes } from '../ui/resourceHud.js'
+import { HUD_MARGIN, HUD_ROW_GAP, HUD_COLUMN_GAP, HUD_RIGHT_COLUMN_MIN_WIDTH } from '../constants/theme.js'
+import { createResourceHudBoxes, updateResourceHudBoxes } from '../ui/resourceHud.js'
 `,
   'pause.js': `import { Phaser } from '../phaser.js'
 import { createSimpleMenuButton } from '../shop/menu.js'

@@ -193,23 +193,17 @@ export const scannerMethods = {
       const color = getScannerMarkerColor(asteroid)
       const asteroidScreen = worldToScreenPoint(camera, asteroid.x, asteroid.y)
       const asteroidOnScreen = isScreenPointVisible(asteroidScreen.x, asteroidScreen.y, width, height)
-      const useBorderIndicator = !asteroidOnScreen || !playerOnScreen
 
-      let arrowX
-      let arrowY
-      let arrowAngle
-
-      if (useBorderIndicator) {
-        const edge = getScreenEdgePointFromAngle(width, height, angle, 52)
-        arrowX = edge.x
-        arrowY = edge.y
-        arrowAngle = angle
-      } else {
-        arrowAngle = angle
-        const tipOffset = 12
-        arrowX = asteroidScreen.x - (Math.cos(arrowAngle) * tipOffset)
-        arrowY = asteroidScreen.y - (Math.sin(arrowAngle) * tipOffset)
+      // An on-screen asteroid already shows its mineral count; only point
+      // at the ones that are off screen.
+      if (asteroidOnScreen && playerOnScreen) {
+        continue
       }
+
+      const edge = getScreenEdgePointFromAngle(width, height, angle, 52)
+      const arrowX = edge.x
+      const arrowY = this.getYClearOfHud(edge.x, edge.y, 12, 12)
+      const arrowAngle = angle
 
       this.scanTargetNav.lineStyle(1.5, 0x0f1720, 1)
       this.scanTargetNav.fillStyle(color, 0.95)

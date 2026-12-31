@@ -3,8 +3,12 @@ import { RESOURCE_TYPES } from '../constants/resources.js'
 import { getCargoAmount } from '../state/economy.js'
 import {
   createHudText,
-  syncHudTextBox
+  placeHudBox,
+  getHudBoxNaturalWidth,
+  getHudBoxBottom,
+  getYClearOfHudBoxes
 } from '../ui/hud.js'
+import { HUD_MARGIN, HUD_ROW_GAP, HUD_COLUMN_GAP, HUD_RIGHT_COLUMN_MIN_WIDTH } from '../constants/theme.js'
 import { createResourceHudBoxes, updateResourceHudBoxes } from '../ui/resourceHud.js'
 
 export const hudMethods = {
@@ -42,37 +46,49 @@ export const hudMethods = {
     }
 
     const width = this.scale.width || this.sys.game.canvas.width
-    const hudGap = 16
-    const hudPaddingX = 12
-    const row1Y = 10
-    const row2Y = 34
+    const left = HUD_MARGIN
+    const top = HUD_MARGIN
 
-    const hpX = width - 222
-    this.txtHp.setPosition(hpX, row1Y)
-    syncHudTextBox(this.txtHp)
+    // Left, row 1: resources (laid out by updateResourceHudBoxes), then level.
+    placeHudBox(this.txtLevel, this.getResourceHudEndX(), top)
 
-    if (this.txtFuel) {
-      this.txtFuel.setPosition(this.txtHp.hudBox.x, row1Y + 24)
-      syncHudTextBox(this.txtFuel)
-    }
-
-    if (this.txtBattery) {
-      this.txtBattery.setPosition(this.txtHp.hudBox.x, row1Y + 48)
-      syncHudTextBox(this.txtBattery)
-    }
-
-    this.txtLevel.setPosition(this.getResourceHudEndX() + hudPaddingX, row1Y)
-    syncHudTextBox(this.txtLevel)
-
-    const row2Start = (this.resourceHudBoxes?.x ?? 10) + hudPaddingX
-    this.txtCargo.setPosition(row2Start, row2Y)
-    syncHudTextBox(this.txtCargo)
+    // Left, row 2: cargo and charges, flush with the left edge of row 1.
+    const row2Top = getHudBoxBottom(this.txtLevel) + HUD_ROW_GAP
+    placeHudBox(this.txtCargo, left, row2Top)
 
     if (this.txtCharges) {
-      const chargesX = this.txtCargo.hudBox.x + this.txtCargo.hudBox.width + hudGap + hudPaddingX
-      this.txtCharges.setPosition(chargesX, row2Y)
-      syncHudTextBox(this.txtCharges)
+      placeHudBox(this.txtCharges, this.txtCargo.hudBox.x + this.txtCargo.hudBox.width + HUD_COLUMN_GAP, row2Top)
     }
+
+    // Right column: hull, fuel, battery, one width, flush with the right edge.
+    const column = [this.txtHp, this.txtFuel, this.txtBattery].filter(Boolean)
+    const columnWidth = Math.max(HUD_RIGHT_COLUMN_MIN_WIDTH, ...column.map(getHudBoxNaturalWidth))
+    const columnX = width - HUD_MARGIN - columnWidth
+    let rowTop = top
+
+    for (const label of column) {
+      placeHudBox(label, columnX, rowTop, columnWidth)
+      rowTop = getHudBoxBottom(label) + HUD_ROW_GAP
+    }
+  },
+
+  getHudBoxes () {
+    const labels = [
+      ...(this.resourceHudBoxes ? Object.values(this.resourceHudBoxes.items).map((item) => item.label) : []),
+      this.txtLevel,
+      this.txtCargo,
+      this.txtCharges,
+      this.txtHp,
+      this.txtFuel,
+      this.txtBattery
+    ]
+
+    return labels.filter((label) => label?.hudBox).map((label) => label.hudBox)
+  },
+
+  // Keeps floating screen-space markers (dock label, nav arrows) off the HUD.
+  getYClearOfHud (x, y, halfW, halfH) {
+    return getYClearOfHudBoxes(this.getHudBoxes(), x, y, halfW, halfH)
   },
 
   fixHudToCamera () {
@@ -111,7 +127,7 @@ export const hudMethods = {
   createHud () {
     const textStyle = { color: '#000000', fontSize: 16, fontFamily: 'sans-serif' }
 
-    this.resourceHudBoxes = createResourceHudBoxes(this, 10, 10, { gap: 16, style: textStyle })
+    this.resourceHudBoxes = createResourceHudBoxes(this, HUD_MARGIN, HUD_MARGIN + 4, { gap: HUD_COLUMN_GAP, style: textStyle })
     this.txtHp = createHudText(this, 0, 10, 'hull', textStyle, { minWidth: 160 })
     this.txtFuel = createHudText(this, 0, 34, 'fuel', textStyle, { minWidth: 160 })
     this.txtBattery = createHudText(this, 0, 58, 'battery', textStyle, { minWidth: 160 })

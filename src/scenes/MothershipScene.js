@@ -36,7 +36,8 @@ import { TECH_TREE_EDGES } from '../constants/techTree.js'
 import { RESOURCE_TYPES } from '../constants/resources.js'
 import { createParallaxStarfield, renderParallaxStarfield } from '../render/starfield.js'
 import { createResourceHudBoxes, updateResourceHudBoxes, setResourceHudCostHighlight, createResourceIcon } from '../ui/resourceHud.js'
-import { createHudText, syncHudTextBox, applyHullIntegrityHudStyle } from '../ui/hud.js'
+import { createHudText, syncHudTextBox, placeHudBox, getHudBoxNaturalWidth, applyHullIntegrityHudStyle } from '../ui/hud.js'
+import { HUD_MARGIN, HUD_COLUMN_GAP, HUD_RIGHT_COLUMN_MIN_WIDTH } from '../constants/theme.js'
 import { buildScreenMothershipLayout, drawMothershipHull } from '../render/mothership.js'
 import { drawPlayerShipIcon } from '../render/player.js'
 import { getActiveGamepad } from '../input/gamepad.js'
@@ -112,7 +113,7 @@ class MothershipScene extends Phaser.Scene {
     const textStyle = { color: '#000000', fontSize: 16, fontFamily: 'sans-serif' }
     const titleStyle = { color: '#000000', fontSize: 30, fontFamily: 'sans-serif' }
 
-    this.resourceHudBoxes = createResourceHudBoxes(this, 10, 10, { gap: 16, style: textStyle })
+    this.resourceHudBoxes = createResourceHudBoxes(this, HUD_MARGIN, HUD_MARGIN + 4, { gap: HUD_COLUMN_GAP, style: textStyle })
     this.txtLevel = createHudText(this, 280, 10, 'Level: 1', textStyle, { minWidth: 92 })
     this.txtHp = createHudText(this, 418, 10, 'hull', textStyle, { minWidth: 160 })
     this.txtCargo = createHudText(this, 120, 44, 'cargo', textStyle, { minWidth: 150 })
@@ -121,7 +122,7 @@ class MothershipScene extends Phaser.Scene {
     this.cargoUnloadState = null
     this.cargoUnloadPending = hasCargoRemaining()
 
-    this.txtMothershipTitle = createHudText(this, 30, 120, 'Tech Tree', titleStyle, { minWidth: 210, paddingX: 10, paddingY: 6 })
+    this.txtMothershipTitle = createHudText(this, 30, 106, 'Tech Tree', titleStyle, { minWidth: 210, paddingX: 10, paddingY: 6 })
 
     this.techTreeLinks = this.add.graphics()
     this.techTreeLinks.setDepth(0)
@@ -198,23 +199,33 @@ class MothershipScene extends Phaser.Scene {
     const width = this.scale.width || this.sys.game.canvas.width
     const height = this.scale.height || this.sys.game.canvas.height
 
-    if (this.txtHp) {
-      this.txtHp.setPosition(width - 222, 10)
-      syncHudTextBox(this.txtHp)
-    }
+    this.layoutHullHud()
 
     this.layoutLevelHud()
     this.layoutCargoHud()
 
+    // Bottom buttons sit HUD_MARGIN in from their corners, like the HUD.
     if (this.btnNextLevel) {
-      const x = (width - 150) - 36
-      const y = height - 50
+      const x = width - HUD_MARGIN - (this.btnNextLevel.width / 2)
+      const y = height - HUD_MARGIN - (this.btnNextLevel.height / 2)
       this.setButtonPosition(this.btnNextLevel, x, y)
     }
 
     if (this.btnFullscreen) {
-      this.setButtonPosition(this.btnFullscreen, 110, height - 50)
+      const x = HUD_MARGIN + (this.btnFullscreen.width / 2)
+      const y = height - HUD_MARGIN - (this.btnFullscreen.height / 2)
+      this.setButtonPosition(this.btnFullscreen, x, y)
     }
+  }
+
+  layoutHullHud () {
+    if (!this.txtHp) {
+      return
+    }
+
+    const width = this.scale.width || this.sys.game.canvas.width
+    const hpWidth = Math.max(HUD_RIGHT_COLUMN_MIN_WIDTH, getHudBoxNaturalWidth(this.txtHp))
+    placeHudBox(this.txtHp, width - HUD_MARGIN - hpWidth, HUD_MARGIN, hpWidth)
   }
 
   layoutCargoHud () {
@@ -245,8 +256,7 @@ class MothershipScene extends Phaser.Scene {
       }
     }
 
-    this.txtLevel.setPosition(xOffset + 12, 10)
-    syncHudTextBox(this.txtLevel)
+    placeHudBox(this.txtLevel, xOffset, HUD_MARGIN)
   }
 
   refreshLevelHud () {
@@ -412,13 +422,32 @@ class MothershipScene extends Phaser.Scene {
       }
     }
 
+    if (btn.levelLabel) {
+      btn.levelLabel.setPosition(left + btn.width - 12, cy + 10)
+    }
+
     if (btn.lockHintLabel) {
       const padX = 10
-      const wrapWidth = Math.max(80, btn.width - (padX * 2))
+      const levelRoom = btn.levelLabel?.visible ? btn.levelLabel.width + 8 : 0
+      const wrapWidth = Math.max(80, btn.width - (padX * 2) - levelRoom)
       btn.lockHintLabel.setOrigin(0, 0)
       btn.lockHintLabel.setPosition(left + padX, cy + 4)
       btn.lockHintLabel.setWordWrapWidth(wrapWidth, true)
       btn.lockHintLabel.setAlign('left')
+    }
+  }
+
+  // Sets a button title's font size, shrinking it if needed so the title
+  // always fits inside the button.
+  fitButtonTitle (btn, preferredSize) {
+    const label = btn.titleLabel
+    const maxWidth = btn.width - 28
+    let size = parseInt(preferredSize, 10) || 16
+
+    label.setFontSize(size)
+    while (label.width > maxWidth && size > 11) {
+      size--
+      label.setFontSize(size)
     }
   }
 
@@ -653,7 +682,7 @@ class MothershipScene extends Phaser.Scene {
       this.layoutGuiButton(button, baseX, baseY, { selected: true })
 
       if (button.titleLabel) {
-        button.titleLabel.setFontSize(18)
+        this.fitButtonTitle(button, 18)
         button.titleLabel.setColor(enabled ? '#fff8e7' : '#d7dbe0')
       }
 
@@ -694,7 +723,7 @@ class MothershipScene extends Phaser.Scene {
     button.shadow.setStrokeStyle(1, 0x000000, 0.25)
 
     if (button.titleLabel) {
-      button.titleLabel.setFontSize(16)
+      this.fitButtonTitle(button, 16)
       button.titleLabel.setColor(button.palette?.text ?? '#ffffff')
     }
 
@@ -844,6 +873,10 @@ class MothershipScene extends Phaser.Scene {
 
       if (item.button.lockHintLabel) {
         targets.push(item.button.lockHintLabel)
+      }
+
+      if (item.button.levelLabel) {
+        targets.push(item.button.levelLabel)
       }
 
       for (const resourceKey of RESOURCE_TYPES) {
@@ -1161,6 +1194,9 @@ class MothershipScene extends Phaser.Scene {
       btn.setStrokeStyle(2, palette.border, 0.9)
 
       btn.titleLabel.setColor(palette.text)
+      if (btn.levelLabel) {
+        btn.levelLabel.setColor(palette.text)
+      }
       if (btn.subtitleLabel) {
         btn.subtitleLabel.setColor(btn.isEnabled ? '#d8e6f3' : '#d7dbe0')
       }
@@ -1184,6 +1220,17 @@ class MothershipScene extends Phaser.Scene {
         color: '#d8e6f3'
       })
       btn.subtitleLabel.setDepth(2)
+    }
+
+    btn.levelLabel = null
+    if (showCost) {
+      btn.levelLabel = this.add.text(left + width - 12, y + 10, '', {
+        fontFamily: 'sans-serif',
+        fontSize: 13,
+        color: '#ffffff'
+      })
+      btn.levelLabel.setOrigin(1, 0.5)
+      btn.levelLabel.setDepth(2)
     }
 
     btn.costIcons = {}
@@ -1396,13 +1443,18 @@ class MothershipScene extends Phaser.Scene {
       item.button.isEnabled = item.button.isPurchasable
       item.button.shopVisualState = shopVisualState
       item.button.updateColors(this.applyColorsFromProps({ style: 'upgrade', shopVisualState }))
+      item.button.titleLabel.setText(item.getName())
+      this.fitButtonTitle(item.button, item.button.titleLabel.style.fontSize)
+
+      let levelText = ''
       if (item.hasLevel()) {
-        item.button.titleLabel.setText(item.getName() + '  Lv ' + item.getLevel())
+        levelText = 'Lv ' + item.getLevel()
       } else if (item.getTechLevel() > 0) {
-        item.button.titleLabel.setText(item.getName() + '  x' + item.getTechLevel())
-      } else {
-        item.button.titleLabel.setText(item.getName())
+        levelText = 'x' + item.getTechLevel()
       }
+      item.button.levelLabel.setText(levelText)
+      // A locked upgrade shows its requirement instead of "Lv 0".
+      item.button.levelLabel.setVisible(levelText !== '' && isUnlocked)
 
       if (item.button.lockHintLabel) {
         let showLockHint = false
@@ -1468,7 +1520,7 @@ class MothershipScene extends Phaser.Scene {
     updateResourceHudBoxes(this.resourceHudBoxes)
 
     this.txtHp.setText('Hull Integrity: ' + window.gameState.playerCurrentHealth + ' / ' + window.gameState.playerMaxHealth)
-    syncHudTextBox(this.txtHp)
+    this.layoutHullHud()
     applyHullIntegrityHudStyle(this, this.txtHp, window.gameState.playerCurrentHealth, window.gameState.playerMaxHealth)
     this.refreshLevelHud()
     this.refreshCargoHud()

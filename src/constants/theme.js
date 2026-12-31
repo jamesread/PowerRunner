@@ -3,9 +3,19 @@ const SPACE_ACCENT_COLOR = 0xdee3e7
 const GAMEPAD_DEAD_ZONE = 0.35
 const GAMEPAD_MENU_REPEAT_MS = 180
 
+// HUD box layout: distance from the screen edge, and gaps between boxes.
+const HUD_MARGIN = 10
+const HUD_ROW_GAP = 6
+const HUD_COLUMN_GAP = 16
+const HUD_RIGHT_COLUMN_MIN_WIDTH = 160
+
 export {
   SPACE_BG_COLOR,
   SPACE_ACCENT_COLOR,
   GAMEPAD_DEAD_ZONE,
-  GAMEPAD_MENU_REPEAT_MS
+  GAMEPAD_MENU_REPEAT_MS,
+  HUD_MARGIN,
+  HUD_ROW_GAP,
+  HUD_COLUMN_GAP,
+  HUD_RIGHT_COLUMN_MIN_WIDTH
 }

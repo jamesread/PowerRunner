@@ -39,6 +39,58 @@ function syncHudTextBox (label) {
   label.hudBox.setPosition(label.x - label.hudPadding.x, label.y - label.hudPadding.y)
 }
 
+/**
+ * Positions a HUD label so that its box's top-left corner is at (boxX, boxY).
+ * Pass width to give the box a fixed width (e.g. to line up a column).
+ */
+function placeHudBox (label, boxX, boxY, width = null) {
+  if (!label?.hudBox || !label.hudPadding) {
+    return
+  }
+
+  if (width !== null) {
+    label.hudPadding.minWidth = width
+  }
+
+  label.setPosition(boxX + label.hudPadding.x, boxY + label.hudPadding.y)
+  syncHudTextBox(label)
+}
+
+/** Natural width of a HUD label's box, ignoring any fixed column width. */
+function getHudBoxNaturalWidth (label) {
+  return label.width + (label.hudPadding.x * 2)
+}
+
+function getHudBoxBottom (label) {
+  return label.hudBox.y + label.hudBox.height
+}
+
+/**
+ * Moves a centred element of half-size (halfW, halfH) at (x, y) straight
+ * down until it no longer overlaps any of the given HUD boxes. Returns the
+ * adjusted y.
+ */
+function getYClearOfHudBoxes (boxes, x, y, halfW, halfH, gap = 6) {
+  let adjustedY = y
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (const box of boxes) {
+      if (!box?.visible) {
+        continue
+      }
+
+      const overlapsX = (x + halfW) > box.x && (x - halfW) < (box.x + box.width)
+      const overlapsY = (adjustedY + halfH) > box.y && (adjustedY - halfH) < (box.y + box.height)
+
+      if (overlapsX && overlapsY) {
+        adjustedY = box.y + box.height + gap + halfH
+      }
+    }
+  }
+
+  return adjustedY
+}
+
 function blendHexColor (colorA, colorB, t) {
   const r1 = (colorA >> 16) & 0xff
   const g1 = (colorA >> 8) & 0xff
@@ -141,6 +193,10 @@ function applyBatteryHudStyle (scene, label, currentBattery, maxBattery) {
 export {
   createHudText,
   syncHudTextBox,
+  placeHudBox,
+  getHudBoxNaturalWidth,
+  getHudBoxBottom,
+  getYClearOfHudBoxes,
   blendHexColor,
   applyHullIntegrityHudStyle,
   applyFuelHudStyle,

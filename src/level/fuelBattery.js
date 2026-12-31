@@ -8,6 +8,7 @@ import {
 import { MOTHERSHIP_SHIELD_RADIUS } from '../constants/asteroids.js'
 import { consumeBattery, getScannerBatteryDrainRate, getNanobotBatteryDrainRate } from '../state/ship.js'
 import { getBatteryRechargeFuelPerPct, getGrappleBatteryDrainRate } from '../utils/upgrades.js'
+import { getBatteryChargePercent } from '../utils/hudFormat.js'
 import {
   getDockClosureInfo,
   getFuelLostGraceDecayMultiplier,
@@ -159,7 +160,7 @@ export const fuelBatteryMethods = {
   },
 
   getBatteryHudLabel () {
-    const charge = Math.max(0, Math.round(window.gameState.batteryCurrent ?? 0))
+    const charge = getBatteryChargePercent(window.gameState.batteryCurrent, window.gameState.batteryMax)
 
     return 'Battery: ' + charge + '%'
   }

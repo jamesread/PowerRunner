@@ -80,6 +80,13 @@ export const dockingMethods = {
       labelY = dockScreen.y + (Math.sin(arrowAngle) * labelOffset)
     }
 
+    // Keep the label (and, at the screen edge, its arrow) clear of the HUD.
+    const clearLabelY = this.getYClearOfHud(labelX, labelY, this.dockNavDistanceBg.width / 2, this.dockNavDistanceBg.height / 2)
+    if (useBorderIndicator) {
+      arrowY += clearLabelY - labelY
+    }
+    labelY = clearLabelY
+
     this.dockNavArrow.setVisible(true)
     this.dockNavDistanceBg.setVisible(true)
     this.dockNavDistanceText.setVisible(true)
