@@ -1,6 +1,11 @@
 import { RESOURCE_TYPES, RESOURCE_COLORS, RESOURCE_LABELS } from '../constants/resources.js'
 import { getResourceAmount } from '../state/economy.js'
-import { createHudText, syncHudTextBox } from './hud.js'
+import { createHudText, syncHudTextBox, setHudPanelStyle, blendHexColor } from './hud.js'
+import { HUD_PANEL_COLOR, HUD_PANEL_ALPHA, HUD_TEXT_COLOR } from '../constants/theme.js'
+import { uiTextStyle } from './textStyle.js'
+
+// Vertical padding inside each resource label's box.
+const RESOURCE_HUD_PADDING_Y = 4
 
 function formatCargoWithBankedLabel (resourceKey, cargoAmount) {
   const banked = getResourceAmount(resourceKey)
@@ -46,8 +51,8 @@ function createResourceHudBoxes (scene, x, y, options = {}) {
   const iconOffsetX = options.iconOffsetX ?? 12
   const iconOffsetY = options.iconOffsetY ?? 11
   const paddingX = options.paddingX ?? 22
-  const paddingY = options.paddingY ?? 4
-  const style = options.style ?? { color: '#000000', fontSize: 16, fontFamily: 'sans-serif' }
+  const paddingY = options.paddingY ?? RESOURCE_HUD_PADDING_Y
+  const style = options.style ?? uiTextStyle(16, { color: HUD_TEXT_COLOR })
   const items = {}
   let xOffset = x
 
@@ -181,15 +186,34 @@ function setResourceHudCostHighlight (resourceHudBoxes, cost = null) {
       hudItem.icon.setScale(1.3)
       hudItem.label.setColor('#ffffff')
     } else {
-      hudItem.label.hudBox.setFillStyle(0xffffff, 0.55)
-      hudItem.label.hudBox.setStrokeStyle(1, 0x000000, 0.25)
+      setHudPanelStyle(hudItem.label.hudBox)
       hudItem.icon.setScale(1)
-      hudItem.label.setColor('#000000')
+      hudItem.label.setColor(HUD_TEXT_COLOR)
     }
   }
 }
 
+/** A resource's colour lightened so text in it reads on the black sky. */
+function getResourceTextColor (resourceKey) {
+  const base = RESOURCE_COLORS[resourceKey]
+  if (base === undefined) {
+    return HUD_TEXT_COLOR
+  }
+
+  return '#' + blendHexColor(base, 0xffffff, 0.68).toString(16).padStart(6, '0')
+}
+
+/** Tints a resource panel towards its resource colour; amount 0 restores it. */
+function flashResourceHudBox (hudItem, resourceKey, amount) {
+  const color = blendHexColor(HUD_PANEL_COLOR, RESOURCE_COLORS[resourceKey], amount * 0.45)
+  hudItem.label.hudBox.setFillStyle(color, HUD_PANEL_ALPHA)
+  hudItem.icon.setScale(1 + (amount * 0.3))
+}
+
 export {
+  RESOURCE_HUD_PADDING_Y,
+  getResourceTextColor,
+  flashResourceHudBox,
   createResourceIcon,
   createResourceHudBoxes,
   formatResourceHudLabel,

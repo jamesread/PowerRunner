@@ -26,7 +26,7 @@ import {
   isMenuButtonPurchasable,
   createSimpleMenuButton
 } from '../shop/menu.js'
-import { canAffordCost, spendCost, getCargoTotal, hasCargoRemaining, getResourceAmount } from '../state/economy.js'
+import { canAffordCost, spendCost, getCargoTotal, hasCargoRemaining, getResourceAmount, transferCargoToResources } from '../state/economy.js'
 import { awardPurchaseScore, getLevelScoreHudLabel } from '../utils/score.js'
 import {
   startCargoUnloadAnimation,
@@ -38,8 +38,8 @@ import {
 import { TECH_TREE_EDGES, TECH_TREE_CATEGORIES, getTechTreeCategoryLabelPosition, getTechTreeCategoryDividerSegments, getTechTreeRightEdge, TECH_TREE_CATEGORY_DIVIDER_COLOR, TECH_TREE_CATEGORY_DIVIDER_ALPHA, TECH_TREE_CATEGORY_DIVIDER_WIDTH, TECH_TREE_SHOP_BUTTON_WIDTH, TECH_TREE_SHOP_BUTTON_HEIGHT } from '../constants/techTree.js'
 import { RESOURCE_TYPES } from '../constants/resources.js'
 import { createParallaxStarfield, renderParallaxStarfield } from '../render/starfield.js'
-import { createResourceHudBoxes, updateResourceHudBoxes, setResourceHudCostHighlight, createResourceIcon } from '../ui/resourceHud.js'
-import { HUD_MARGIN, HUD_ROW_GAP, HUD_COLUMN_GAP, HUD_RIGHT_COLUMN_MIN_WIDTH, SPACE_BG_COLOR } from '../constants/theme.js'
+import { createResourceHudBoxes, updateResourceHudBoxes, setResourceHudCostHighlight, createResourceIcon, RESOURCE_HUD_PADDING_Y } from '../ui/resourceHud.js'
+import { HUD_MARGIN, HUD_ROW_GAP, HUD_COLUMN_GAP, HUD_RIGHT_COLUMN_MIN_WIDTH, SPACE_BG_COLOR, HUD_TEXT_COLOR } from '../constants/theme.js'
 import {
   createHudText,
   syncHudTextBox,
@@ -57,7 +57,7 @@ import {
 } from '../ui/hud.js'
 import { PLAYER_FUEL_MAX_DEFAULT } from '../constants/player.js'
 
-import { buildScreenMothershipLayout, drawMothershipHull } from '../render/mothership.js'
+import { buildScreenMothershipLayout, buildLevelMothershipLayoutAroundDock, drawMothershipHull, drawMothershipThrusters, LEVEL_SHIP_SCALE } from '../render/mothership.js'
 import { drawPlayerShipIcon } from '../render/player.js'
 import { getActiveGamepad } from '../input/gamepad.js'
 import {
@@ -71,12 +71,13 @@ import {
   tryAdjustAudioVolume,
   isVolumeMenuButton
 } from '../ui/audioVolumeMenu.js'
-import { SHIP_UNDOCK_TRANSITION_MS, MOTHERSHIP_APPROACH_X } from '../constants/transitions.js'
+import { SHIP_DOCK_ZOOM_MS, SCENE_CROSSFADE_MS } from '../constants/transitions.js'
+import { startLevelTransition } from '../game/transitions.js'
+import { getDockZoomTransform, getDockZoomHullBlend } from '../utils/dockZoom.js'
+import { MOTHERSHIP_SHIELD_RADIUS, DOCK_AUTO_DISTANCE_PX } from '../constants/asteroids.js'
 import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
-
-// Resource labels carry 4px of vertical padding inside their boxes.
-const RESOURCE_HUD_PADDING_Y = 4
+import { uiTextStyle, uiBoldTextStyle } from '../ui/textStyle.js'
 
 class MothershipScene extends Phaser.Scene {
   constructor () {
@@ -127,6 +128,8 @@ class MothershipScene extends Phaser.Scene {
   }
 
   create (data = {}) {
+    // Nanobots repair in fractional HP; whole numbers for the HUD and Repair.
+    window.gameState.playerCurrentHealth = Math.round(window.gameState.playerCurrentHealth)
     this.menuButtons = null
     this.selectedMenuButtonIndex = -1
     for (const item of this.shopItems) {
@@ -136,19 +139,19 @@ class MothershipScene extends Phaser.Scene {
     this.starfield = createParallaxStarfield(this)
     renderParallaxStarfield(this, this.starfield)
     this.createStarbase()
-    this.startMothershipThrusters(-1)
+    this.startMothershipThrusters()
     this.createDockedShip()
     this.isLaunching = false
     this.hoveredShopItem = null
 
-    const textStyle = { color: '#000000', fontSize: 16, fontFamily: 'sans-serif' }
-    const titleStyle = { color: '#000000', fontSize: 30, fontFamily: 'sans-serif' }
+    const textStyle = uiTextStyle(16, { color: HUD_TEXT_COLOR })
+    const titleStyle = uiBoldTextStyle(30, { color: HUD_TEXT_COLOR })
 
     this.resourceHudBoxes = createResourceHudBoxes(this, HUD_MARGIN, HUD_MARGIN + RESOURCE_HUD_PADDING_Y, { gap: HUD_COLUMN_GAP, style: textStyle })
     this.txtLevel = createHudText(this, 280, 10, 'Level: 1', textStyle, { minWidth: 190 })
-    this.txtHp = createHudText(this, 418, 10, 'hull', textStyle, { minWidth: 160 })
-    this.txtFuel = createHudText(this, 0, 10, 'fuel', textStyle, { minWidth: 160 })
-    this.txtBattery = createHudText(this, 0, 10, 'battery', textStyle, { minWidth: 160 })
+    this.txtHp = createHudText(this, 418, 10, 'hull', textStyle, { minWidth: 160, meter: true })
+    this.txtFuel = createHudText(this, 0, 10, 'fuel', textStyle, { minWidth: 160, meter: true })
+    this.txtBattery = createHudText(this, 0, 10, 'battery', textStyle, { minWidth: 160, meter: true })
     this.txtCargo = createHudText(this, 120, 44, 'cargo', textStyle, { minWidth: 150 })
     this.txtCargo.setDepth(6)
     this.txtCargo.hudBox.setDepth(5)
@@ -161,12 +164,9 @@ class MothershipScene extends Phaser.Scene {
     this.techTreeLinks.setDepth(0)
 
     this.techTreeCategoryLabels = TECH_TREE_CATEGORIES.map((category) => {
-      const label = this.add.text(0, 0, category.label, {
-        fontFamily: 'sans-serif',
-        fontSize: 16,
-        fontStyle: 'bold',
+      const label = this.add.text(0, 0, category.label, uiBoldTextStyle(16, {
         color: '#dee3e7'
-      })
+      }))
       label.setOrigin(0, 0)
       label.setDepth(2)
       return { category, label }
@@ -198,16 +198,10 @@ class MothershipScene extends Phaser.Scene {
     this.layoutMothershipHud()
     this.refreshLevelHud()
 
-    if (data.flyIn) {
-      this.flyMothershipIn(() => {
-        this.flyShipIn(data.fromSceneKey ?? 'level', data.flyInStartX, data.flyInStartY)
-      })
-    } else {
-      if (this.mothershipGraphics) {
-        this.mothershipGraphics.setX(0)
-      }
-      this.ship.setPosition(this.shipDockX, this.shipDockY)
-      this.stopShipBooster()
+    this.cameras.main.setAlpha(1)
+    this.ship.setPosition(this.shipDockX, this.shipDockY)
+    this.stopShipBooster()
+    if (!data.dockZoomIn) {
       this.beginCargoUnloadAnimation()
     }
 
@@ -229,7 +223,13 @@ class MothershipScene extends Phaser.Scene {
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.stopCargoUnloadAnimation()
+      this.dockZoom = null
     })
+
+    // Last, so the UI's settled alpha is what fades back in.
+    if (data.dockZoomIn) {
+      this.beginDockZoomIn()
+    }
   }
 
   registerMothershipResizeHandler () {
@@ -441,6 +441,15 @@ class MothershipScene extends Phaser.Scene {
 
   stopCargoUnloadAnimation () {
     if (!this.cargoUnloadState) {
+      // Undocking during the fly-in, before the unload animation starts:
+      // bank the cargo now, or the next run's resetCargo() would lose it.
+      if (hasCargoRemaining()) {
+        transferCargoToResources()
+        this.cargoUnloadPending = false
+        this.refreshCargoHud()
+        updateResourceHudBoxes(this.resourceHudBoxes)
+        this.refreshShopButtons()
+      }
       return
     }
 
@@ -477,11 +486,9 @@ class MothershipScene extends Phaser.Scene {
     this.optionsOverlay.setScrollFactor(0)
     this.optionsOverlay.setDepth(depth)
 
-    this.optionsTitle = this.add.text(0, 0, 'OPTIONS', {
-      fontFamily: 'sans-serif',
-      fontSize: 34,
+    this.optionsTitle = this.add.text(0, 0, 'OPTIONS', uiBoldTextStyle(34, {
       color: '#dee3e7'
-    })
+    }))
     this.optionsTitle.setOrigin(0.5)
     this.optionsTitle.setScrollFactor(0)
     this.optionsTitle.setDepth(depth + 1)
@@ -1092,35 +1099,39 @@ class MothershipScene extends Phaser.Scene {
   }
 
   createStarbase () {
-    if (!this.mothershipGraphics) {
+    // The scene instance is reused across visits; objects from a previous
+    // visit were destroyed on shutdown, so recreate them.
+    if (!this.mothershipGraphics?.active) {
       this.mothershipGraphics = this.add.graphics()
     }
     const starbase = this.mothershipGraphics
     const width = this.scale.width || this.sys.game.canvas.width
     const height = this.scale.height || this.sys.game.canvas.height
-    const layout = buildScreenMothershipLayout(width, height)
+    // Clear of the Tech Tree title above and the Undock button below.
+    const undockHeight = this.btnNextLevel?.height ?? 64
+    const layout = buildScreenMothershipLayout(width, height, {
+      topLimit: 120,
+      bottomLimit: height - HUD_MARGIN - undockHeight - 10
+    })
 
-    this.stationBaseX = layout.stationBaseX
-    this.stationBaseY = layout.stationBaseY
-    this.mothershipRightHullX = layout.mothershipRightHullX
-    this.mothershipCenterY = layout.mothershipCenterY
+    this.mothershipLayout = layout
     this.dockPortX = layout.dockPortX
     this.dockPortY = layout.dockPortY
+    this.shipDockX = layout.dockPortX
+    this.shipDockY = layout.dockPortY
 
     starbase.setDepth(-1)
     drawMothershipHull(starbase, layout)
 
-    if (!this.mothershipBooster) {
+    if (!this.mothershipBooster?.active) {
       this.mothershipBooster = this.add.graphics()
       this.mothershipBooster.setDepth(-2)
       this.mothershipThrusterActive = false
-      this.mothershipThrusterDirection = -1
     }
   }
 
-  startMothershipThrusters (direction = -1) {
+  startMothershipThrusters () {
     this.mothershipThrusterActive = true
-    this.mothershipThrusterDirection = direction
   }
 
   stopMothershipThrusters () {
@@ -1131,123 +1142,16 @@ class MothershipScene extends Phaser.Scene {
   }
 
   renderMothershipThrusters () {
-    if (!this.mothershipBooster || !this.mothershipGraphics) {
+    if (!this.mothershipBooster || !this.mothershipLayout) {
       return
     }
 
-    this.mothershipBooster.clear()
     if (!this.mothershipThrusterActive) {
+      this.mothershipBooster.clear()
       return
     }
 
-    const offsetX = this.mothershipGraphics.x
-    const engineYs = [this.mothershipCenterY - 48, this.mothershipCenterY, this.mothershipCenterY + 52]
-    const outerLen = 14 + Phaser.Math.Between(0, 6)
-    const innerLen = outerLen - 6
-    const movingLeft = this.mothershipThrusterDirection < 0
-    const nozzleX = movingLeft
-      ? (this.mothershipRightHullX + offsetX - 4)
-      : (this.mothershipRightHullX + offsetX - 40)
-    const tipSign = movingLeft ? 1 : -1
-
-    for (const y of engineYs) {
-      this.mothershipBooster.fillStyle(0xf36b2b, 0.92)
-      this.mothershipBooster.fillTriangle(
-        nozzleX,
-        y - 5,
-        nozzleX,
-        y + 5,
-        nozzleX + (tipSign * outerLen),
-        y
-      )
-
-      this.mothershipBooster.fillStyle(0xffd36d, 0.92)
-      this.mothershipBooster.fillTriangle(
-        nozzleX,
-        y - 3,
-        nozzleX,
-        y + 3,
-        nozzleX + (tipSign * innerLen),
-        y
-      )
-    }
-  }
-
-  flyMothershipIn (onComplete) {
-    if (!this.mothershipGraphics) {
-      if (onComplete) {
-        onComplete()
-      }
-      return
-    }
-
-    this.mothershipGraphics.setX(320)
-    this.tweens.add({
-      targets: this.mothershipGraphics,
-      x: 0,
-      duration: 620,
-      ease: 'Sine.Out',
-      onComplete: () => {
-        if (onComplete) {
-          onComplete()
-        }
-      }
-    })
-  }
-
-  flyUpgradeButtonsOut (onComplete) {
-    const targets = []
-
-    for (const item of this.shopItems) {
-      if (!item.button) {
-        continue
-      }
-
-      targets.push(item.button, item.button.shadow, item.button.titleLabel)
-
-      if (item.button.subtitleLabel) {
-        targets.push(item.button.subtitleLabel)
-      }
-
-      if (item.button.lockHintLabel) {
-        targets.push(item.button.lockHintLabel)
-      }
-
-      if (item.button.levelLabel) {
-        targets.push(item.button.levelLabel)
-      }
-
-      for (const resourceKey of RESOURCE_TYPES) {
-        const icon = item.button.costIcons[resourceKey]
-        const text = item.button.costValueTexts[resourceKey]
-        if (icon) {
-          targets.push(icon)
-        }
-        if (text) {
-          targets.push(text)
-        }
-      }
-    }
-
-    if (targets.length === 0) {
-      if (onComplete) {
-        onComplete()
-      }
-      return
-    }
-
-    this.tweens.add({
-      targets,
-      x: '-=420',
-      alpha: 0,
-      duration: 520,
-      ease: 'Sine.In',
-      onComplete: () => {
-        if (onComplete) {
-          onComplete()
-        }
-      }
-    })
+    drawMothershipThrusters(this.mothershipBooster, this.mothershipLayout)
   }
 
   createDockedShip () {
@@ -1260,7 +1164,6 @@ class MothershipScene extends Phaser.Scene {
 
     this.shipDockX = this.dockPortX
     this.shipDockY = this.dockPortY
-    this.shipApproachX = MOTHERSHIP_APPROACH_X
   }
 
   startShipBooster () {
@@ -1312,93 +1215,178 @@ class MothershipScene extends Phaser.Scene {
     this.shipBooster.fillTriangle(rightBaseX - 2, sideBaseY + 1, rightBaseX + 2, sideBaseY + 1, rightBaseX + 4, sideBaseY + sideInnerLength)
   }
 
-  flyShipIn (fromSceneKey, startX, startY) {
-    const hasCustomStart = Number.isFinite(startX) && Number.isFinite(startY)
-    const beginX = hasCustomStart ? startX : this.shipApproachX
-    const beginY = hasCustomStart ? startY : this.shipDockY - 18
-
-    this.ship.setPosition(beginX, beginY)
-
-    this.shipLabel = this.add.text(16, 84, 'Arriving from ' + fromSceneKey, {
-      fontFamily: 'sans-serif',
-      fontSize: 13,
-      color: '#304154'
-    })
-    this.startShipBooster()
-    this.renderShipBooster()
-
-    this.tweens.add({
-      targets: this.ship,
-      x: this.shipDockX,
-      y: this.shipDockY,
-      duration: SHIP_UNDOCK_TRANSITION_MS,
-      ease: 'Sine.InOut',
-      onComplete: () => {
-        if (this.shipLabel) {
-          this.shipLabel.destroy()
-          this.shipLabel = null
-        }
-
-        this.stopShipBooster()
-        this.beginCargoUnloadAnimation()
-      }
-    })
+  // The docked ship's centre on this screen (the ship icon is 70 px square,
+  // drawn from its top-left corner).
+  getDockedShipCenter () {
+    return { x: this.shipDockX + 35, y: this.shipDockY + 35 }
   }
 
-  flyShipOutAndStartLevel () {
+  // The level's view of the mothership (hull, shield and dock zone), drawn
+  // around the docked ship's centre at level scale.
+  createFieldViewOverlay () {
+    const layout = buildLevelMothershipLayoutAroundDock()
+    const hull = this.add.graphics()
+    drawMothershipHull(hull, layout)
+
+    const shield = this.add.circle(layout.fieldCenterX, layout.fieldCenterY, MOTHERSHIP_SHIELD_RADIUS, 0x8fcbe8, 0.05)
+    shield.setStrokeStyle(2, 0x8fcbe8, 0.35)
+    const glow = this.add.circle(layout.fieldCenterX, layout.fieldCenterY, MOTHERSHIP_SHIELD_RADIUS + 4)
+    glow.setStrokeStyle(10, 0x8fcbe8, 0.1)
+    const dockZone = this.add.circle(0, 0, DOCK_AUTO_DISTANCE_PX, 0x8fcbe8, 0.12)
+    dockZone.setStrokeStyle(1, 0x8fcbe8, 0.35)
+
+    return this.add.container(0, 0, [hull, shield, glow, dockZone])
+  }
+
+  // Gathers the mothership and docked ship into one container that zooms about
+  // the ship, with the level's view of the mothership ready to fade in.
+  createDockZoomGroup () {
+    const width = this.scale.width || this.sys.game.canvas.width
+    const height = this.scale.height || this.sys.game.canvas.height
+    const shipCenter = this.getDockedShipCenter()
+    const field = this.createFieldViewOverlay()
+    field.setPosition(shipCenter.x, shipCenter.y)
+    field.setScale(1 / LEVEL_SHIP_SCALE)
+
+    // Children draw in the order added: thrusters, hull, field view, ship.
+    const group = this.add.container(0, 0)
+    group.setDepth(-1)
+    group.add([this.mothershipBooster, this.mothershipGraphics, field, this.shipBooster, this.ship])
+
+    this.dockZoom = {
+      group,
+      field,
+      shipCenter,
+      viewCenter: { x: width / 2, y: height / 2 }
+    }
+    this.applyDockZoom(0)
+  }
+
+  applyDockZoom (progress) {
+    if (!this.dockZoom) {
+      return
+    }
+
+    const { group, field, shipCenter, viewCenter } = this.dockZoom
+    const transform = getDockZoomTransform(shipCenter, viewCenter, LEVEL_SHIP_SCALE, progress)
+    const blend = getDockZoomHullBlend(progress)
+    group.setPosition(transform.x, transform.y)
+    group.setScale(transform.scale)
+    this.mothershipGraphics.setAlpha(blend.screenAlpha)
+    field.setAlpha(blend.fieldAlpha)
+  }
+
+  // Returns the mothership and ship to the scene, at their normal size.
+  releaseDockZoomGroup () {
+    if (!this.dockZoom) {
+      return
+    }
+
+    const { group, field } = this.dockZoom
+    this.dockZoom = null
+    const members = [this.mothershipBooster, this.mothershipGraphics, this.shipBooster, this.ship]
+    group.remove(members)
+    for (const member of members) {
+      member.setAlpha(1)
+    }
+    field.destroy()
+    group.destroy()
+  }
+
+  // Everything on screen except the starfield and the zooming group: the tech
+  // tree, HUD and buttons, which fade out and in around the zoom.
+  getDockZoomUiObjects () {
+    const keep = new Set([
+      this.dockZoom?.group,
+      this.starfield?.bg,
+      this.starfield?.nebula,
+      this.starfield?.starsGraphics
+    ])
+    return this.children.list.filter((child) => !keep.has(child))
+  }
+
+  setMothershipUiInteractive (enabled) {
+    this.input.enabled = enabled
+    if (this.input.keyboard) {
+      this.input.keyboard.enabled = enabled
+    }
+  }
+
+  // Undock: fade the UI, zoom out until the screen matches the level's view of
+  // the docked ship, then crossfade into the level, where the ship launches.
+  zoomOutAndStartLevel () {
     this.isLaunching = true
     getAudio(this)?.stopLoop(AUDIO_KEYS.MOTHERSHIP_AMBIENT)
     this.stopCargoUnloadAnimation()
-    this.btnNextLevel.disableInteractive()
     this.hoveredShopItem = null
     setResourceHudCostHighlight(this.resourceHudBoxes, null)
+    this.setMothershipUiInteractive(false)
+    this.ship.setPosition(this.shipDockX, this.shipDockY)
+    this.stopShipBooster()
 
-    for (const item of this.shopItems) {
-      if (item.button) {
-        item.button.disableInteractive()
-      }
-    }
-    this.startShipBooster()
-    let pendingAnimations = 2
-    const finishUndock = () => {
-      pendingAnimations--
-      if (pendingAnimations <= 0) {
-        this.scene.start('level', {
-          shipTransition: {
-            type: 'undock',
-            screenX: this.ship.x,
-            screenY: this.ship.y
-          }
-        })
-      }
-    }
-
+    this.createDockZoomGroup()
     this.tweens.add({
-      targets: this.ship,
-      x: (this.sys.game.canvas.width / 2) - 35,
-      y: (this.sys.game.canvas.height / 2) - 35,
-      duration: SHIP_UNDOCK_TRANSITION_MS,
+      targets: this.getDockZoomUiObjects(),
+      alpha: 0,
+      duration: 420,
+      ease: 'Sine.In'
+    })
+
+    const zoom = { progress: 0 }
+    this.tweens.add({
+      targets: zoom,
+      progress: 1,
+      duration: SHIP_DOCK_ZOOM_MS,
       ease: 'Sine.InOut',
-      onStart: () => {
-        getAudio(this)?.playSfx(AUDIO_KEYS.UNDOCK_LAUNCH)
-      },
+      onUpdate: () => this.applyDockZoom(zoom.progress),
+      onComplete: () => startLevelTransition(this)
+    })
+  }
+
+  // Dock: the level crossfades into this screen zoomed out on the docked ship,
+  // which then zooms in to the tech tree view and brings the UI back.
+  beginDockZoomIn () {
+    this.isLaunching = true
+    this.setMothershipUiInteractive(false)
+    this.ship.setPosition(this.shipDockX, this.shipDockY)
+    this.createDockZoomGroup()
+    this.applyDockZoom(1)
+
+    const ui = this.getDockZoomUiObjects().map((object) => ({ object, alpha: object.alpha }))
+    for (const { object } of ui) {
+      object.setAlpha(0)
+    }
+
+    const zoom = { progress: 1 }
+    const uiFade = { t: 0 }
+    this.tweens.add({
+      targets: zoom,
+      progress: 0,
+      delay: SCENE_CROSSFADE_MS,
+      duration: SHIP_DOCK_ZOOM_MS,
+      ease: 'Sine.InOut',
+      onUpdate: () => this.applyDockZoom(zoom.progress),
       onComplete: () => {
-        finishUndock()
+        this.releaseDockZoomGroup()
+        this.isLaunching = false
+        this.setMothershipUiInteractive(true)
+        this.beginCargoUnloadAnimation()
       }
     })
-
-    this.flyUpgradeButtonsOut(() => {
-      finishUndock()
+    this.tweens.add({
+      targets: uiFade,
+      t: 1,
+      delay: SCENE_CROSSFADE_MS + (SHIP_DOCK_ZOOM_MS * 0.55),
+      duration: 450,
+      ease: 'Sine.Out',
+      onUpdate: () => {
+        for (const { object, alpha } of ui) {
+          if (object.active) {
+            object.setAlpha(alpha * uiFade.t)
+          }
+        }
+      }
     })
-
-    if (this.techTreeLinks) {
-      this.tweens.add({
-        targets: this.techTreeLinks,
-        alpha: 0,
-        duration: 520,
-        ease: 'Sine.In'
-      })
-    }
   }
 
   onBtnNextLevelClicked () {
@@ -1406,7 +1394,7 @@ class MothershipScene extends Phaser.Scene {
       return
     }
 
-    this.flyShipOutAndStartLevel()
+    this.zoomOutAndStartLevel()
   }
 
   regionToAbsolute (position) {
@@ -1429,32 +1417,35 @@ class MothershipScene extends Phaser.Scene {
   }
 
   applyColorsFromProps (props, btn) {
+    // Locked: recessed and quiet.
     if (props.shopVisualState === 'disabled') {
       return {
-        inactive: 0x434952,
-        hover: 0x4f565f,
-        focus: 0x383d44,
-        border: 0x727983,
-        text: '#a8b0b8'
+        inactive: 0x1f252c,
+        hover: 0x2a323b,
+        focus: 0x181d22,
+        border: 0x46505b,
+        text: '#7f8a95'
       }
     }
 
+    // Unlocked but too expensive: dimmed (the missing cost stays highlighted).
     if (props.shopVisualState === 'unaffordable') {
       return {
-        inactive: 0x6b4428,
-        hover: 0x805030,
-        focus: 0x57341c,
-        border: 0xe8a85a,
-        text: '#ffe4c7'
+        inactive: 0x27313c,
+        hover: 0x313d4a,
+        focus: 0x1e262f,
+        border: 0x5f6f80,
+        text: '#b4c0cc'
       }
     }
 
+    // Can buy now: brighter, with a green edge.
     if (props.shopVisualState === 'available') {
       return {
-        inactive: 0x3a4f66,
-        hover: 0x4d6580,
-        focus: 0x26384d,
-        border: 0xd8e3ef,
+        inactive: 0x35506a,
+        hover: 0x46668a,
+        focus: 0x253a4f,
+        border: 0x7fd8a6,
         text: '#ffffff'
       }
     }
@@ -1547,30 +1538,24 @@ class MothershipScene extends Phaser.Scene {
       }
     }
 
-    btn.titleLabel = this.add.text(left + 14, showCost ? (y - 21) : (y - 10), name, {
-      fontFamily: 'sans-serif',
-      fontSize: 16,
+    btn.titleLabel = this.add.text(left + 14, showCost ? (y - 21) : (y - 10), name, uiBoldTextStyle(16, {
       color: '#ffffff'
-    })
+    }))
     btn.titleLabel.setDepth(2)
     btn.subtitleLabel = null
 
     if (!showCost && props.subtitle) {
-      btn.subtitleLabel = this.add.text(left + 14, y + 9, props.subtitle, {
-        fontFamily: 'sans-serif',
-        fontSize: 13,
+      btn.subtitleLabel = this.add.text(left + 14, y + 9, props.subtitle, uiTextStyle(13, {
         color: '#d8e6f3'
-      })
+      }))
       btn.subtitleLabel.setDepth(2)
     }
 
     btn.levelLabel = null
     if (showCost) {
-      btn.levelLabel = this.add.text(left + width - 12, y + 10, '', {
-        fontFamily: 'sans-serif',
-        fontSize: 13,
+      btn.levelLabel = this.add.text(left + width - 12, y + 10, '', uiTextStyle(13, {
         color: '#ffffff'
-      })
+      }))
       btn.levelLabel.setOrigin(1, 0.5)
       btn.levelLabel.setDepth(2)
     }
@@ -1582,11 +1567,9 @@ class MothershipScene extends Phaser.Scene {
       icon.setDepth(2)
       btn.costIcons[resourceKey] = icon
 
-      const valueText = this.add.text(left + 28, y + 2, '0', {
-        fontFamily: 'sans-serif',
-        fontSize: 13,
+      const valueText = this.add.text(left + 28, y + 2, '0', uiTextStyle(13, {
         color: '#ffffff'
-      })
+      }))
       valueText.setDepth(2)
       btn.costValueTexts[resourceKey] = valueText
 
@@ -1683,6 +1666,7 @@ class MothershipScene extends Phaser.Scene {
           }
           item.onBuy()
           awardPurchaseScore(cost)
+          this.flashPurchasedButton(item.button)
           getAudio(this)?.playSfx(AUDIO_KEYS.SCORE_TICK)
           getAudio(this)?.playSfx(AUDIO_KEYS.UI_CONFIRM)
         } else {
@@ -1692,12 +1676,10 @@ class MothershipScene extends Phaser.Scene {
         this.refreshShopButtons()
       }, { x: pos.x, y: pos.y, showCost: true, width: TECH_TREE_SHOP_BUTTON_WIDTH, height: TECH_TREE_SHOP_BUTTON_HEIGHT })
       btn.shopItem = item
-      btn.lockHintLabel = this.add.text(0, 0, '', {
-        fontFamily: 'sans-serif',
-        fontSize: 10,
+      btn.lockHintLabel = this.add.text(0, 0, '', uiTextStyle(10, {
         color: '#8a4a42',
         wordWrap: { width: TECH_TREE_SHOP_BUTTON_WIDTH - 24, useAdvancedWrap: true }
-      })
+      }))
       btn.lockHintLabel.setOrigin(0, 0)
       btn.lockHintLabel.setDepth(2)
       btn.lockHintLabel.setVisible(false)
@@ -1759,8 +1741,10 @@ class MothershipScene extends Phaser.Scene {
     for (const divider of getTechTreeCategoryDividerSegments()) {
       this.techTreeLinks.lineStyle(TECH_TREE_CATEGORY_DIVIDER_WIDTH, TECH_TREE_CATEGORY_DIVIDER_COLOR, TECH_TREE_CATEGORY_DIVIDER_ALPHA)
       this.techTreeLinks.beginPath()
+      // Stop short of the docked ship and the mothership.
+      const rightX = Number.isFinite(this.shipDockX) ? Math.min(divider.rightX, this.shipDockX - 24) : divider.rightX
       this.techTreeLinks.moveTo(divider.leftX, divider.y)
-      this.techTreeLinks.lineTo(divider.rightX, divider.y)
+      this.techTreeLinks.lineTo(rightX, divider.y)
       this.techTreeLinks.strokePath()
     }
 
@@ -1787,6 +1771,29 @@ class MothershipScene extends Phaser.Scene {
       this.techTreeLinks.lineTo(x2, y2)
       this.techTreeLinks.strokePath()
     }
+  }
+
+  // A short green glow spreading from a tech-tree button that was just bought.
+  flashPurchasedButton (btn) {
+    if (!btn?.active) {
+      return
+    }
+
+    const bounds = btn.getBounds()
+    const glow = this.add.rectangle(bounds.centerX, bounds.centerY, bounds.width, bounds.height, 0x7fd8a6, 0.5)
+    glow.setStrokeStyle(3, 0xc8f5da, 1)
+    glow.setDepth((btn.depth ?? 0) + 5)
+    glow.setBlendMode(Phaser.BlendModes.ADD)
+
+    this.tweens.add({
+      targets: glow,
+      scaleX: 1.08,
+      scaleY: 1.25,
+      alpha: 0,
+      duration: 420,
+      ease: 'Cubic.easeOut',
+      onComplete: () => glow.destroy()
+    })
   }
 
   refreshShopButtons () {

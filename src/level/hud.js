@@ -9,15 +9,16 @@ import {
   getHudBoxBottom,
   getYClearOfHudBoxes
 } from '../ui/hud.js'
-import { HUD_MARGIN, HUD_ROW_GAP, HUD_COLUMN_GAP, HUD_RIGHT_COLUMN_MIN_WIDTH } from '../constants/theme.js'
+import { HUD_MARGIN, HUD_ROW_GAP, HUD_COLUMN_GAP, HUD_RIGHT_COLUMN_MIN_WIDTH, HUD_TEXT_COLOR } from '../constants/theme.js'
 import {
   createResourceHudBoxes,
   updateResourceHudBoxes,
-  formatCargoWithBankedLabel
+  formatCargoWithBankedLabel,
+  flashResourceHudBox,
+  RESOURCE_HUD_PADDING_Y
 } from '../ui/resourceHud.js'
-
-// Resource labels carry 4px of vertical padding inside their boxes.
-const RESOURCE_HUD_PADDING_Y = 4
+import { uiTextStyle } from '../ui/textStyle.js'
+import { layoutDamageVignette } from '../render/fx.js'
 
 export const hudMethods = {
   registerLevelResizeHandler () {
@@ -31,6 +32,7 @@ export const hudMethods = {
     this.updateLevelHudLayout()
     this.updateScannerHudLayout()
     this.layoutPauseMenu()
+    layoutDamageVignette(this, this.fx)
   },
 
   getShipReadoutEndX () {
@@ -127,10 +129,13 @@ export const hudMethods = {
       ...(this.resourceHudBoxes ? Object.values(this.resourceHudBoxes.items).flatMap((item) => [item.label, item.icon, item.label.hudBox]) : []),
       this.txtHp,
       this.txtHp?.hudBox,
+      this.txtHp?.hudMeter,
       this.txtFuel,
       this.txtFuel?.hudBox,
+      this.txtFuel?.hudMeter,
       this.txtBattery,
       this.txtBattery?.hudBox,
+      this.txtBattery?.hudMeter,
       this.txtCargo,
       this.txtCargo?.hudBox,
       this.txtLevel,
@@ -157,13 +162,27 @@ export const hudMethods = {
     }
   },
 
+  // A short flash on a HUD panel when its value changes.
+  addHudFlashTween (onUpdate) {
+    return this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      yoyo: true,
+      repeat: 0,
+      persist: true,
+      duration: 120,
+      onUpdate: (tween) => onUpdate(tween.getValue())
+    })
+  },
+
   createHud () {
-    const textStyle = { color: '#000000', fontSize: 16, fontFamily: 'sans-serif' }
+    const textStyle = uiTextStyle(16, { color: HUD_TEXT_COLOR })
+    const gauge = { minWidth: 160, meter: true }
 
     this.resourceHudBoxes = createResourceHudBoxes(this, HUD_MARGIN, HUD_MARGIN + RESOURCE_HUD_PADDING_Y, { gap: HUD_COLUMN_GAP, style: textStyle })
-    this.txtHp = createHudText(this, 0, HUD_MARGIN, 'hull', textStyle, { minWidth: 160 })
-    this.txtFuel = createHudText(this, 0, HUD_MARGIN, 'fuel', textStyle, { minWidth: 160 })
-    this.txtBattery = createHudText(this, 0, HUD_MARGIN, 'battery', textStyle, { minWidth: 160 })
+    this.txtHp = createHudText(this, 0, HUD_MARGIN, 'hull', textStyle, gauge)
+    this.txtFuel = createHudText(this, 0, HUD_MARGIN, 'fuel', textStyle, gauge)
+    this.txtBattery = createHudText(this, 0, HUD_MARGIN, 'battery', textStyle, gauge)
     this.txtLevel = createHudText(this, 0, HUD_MARGIN, 'lvl', textStyle, { minWidth: 190 })
     this.txtCargo = createHudText(this, 0, HUD_MARGIN, 'cargo', textStyle, { minWidth: 110 })
     this.txtCharges = createHudText(this, 0, HUD_MARGIN, 'charges', textStyle, { minWidth: 140 })
@@ -171,71 +190,25 @@ export const hudMethods = {
     this.txtDrill.setVisible(false)
     this.txtDrill.hudBox.setVisible(false)
 
-    this.tweenResourcesChanged = this.tweens.addCounter({
-      from: 0,
-      to: 1,
-      yoyo: true,
-      repeat: 0,
-      persist: true,
-      duration: 100,
-      onUpdate: (tween) => {
-        if (!this.activeResourcePulseKey || !this.resourceHudBoxes.items[this.activeResourcePulseKey]) {
-          return
-        }
-
-        this.resourceHudBoxes.items[this.activeResourcePulseKey].label.setFontSize(16 + (3 * tween.getValue()))
+    this.tweenResourcesChanged = this.addHudFlashTween((value) => {
+      const item = this.resourceHudBoxes?.items[this.activeResourcePulseKey]
+      if (item) {
+        flashResourceHudBox(item, this.activeResourcePulseKey, value)
       }
     })
 
-    this.tweenHpChanged = this.tweens.addCounter({
-      from: 0,
-      to: 1,
-      yoyo: true,
-      repeat: 0,
-      persist: true,
-      duration: 100,
-      onUpdate: (tween) => {
-        this.txtHp.setFontSize(16 + (3 * tween.getValue()))
-
-        let r = parseInt((window.gameState.playerCurrentHealth / window.gameState.playerMaxHealth) * 100)
-        r = 100 - r
-        r = Math.max(10, r)
-        r = Math.min(99, r)
-        r = '#' + r.toString() + '0000'
-
-        this.txtHp.setColor(r)
+    // Gauge panels read hudFlash when they are next styled (every frame).
+    this.tweenHpChanged = this.addHudFlashTween((value) => {
+      this.txtHp.hudFlash = value
+    })
+    this.tweenFuelChanged = this.addHudFlashTween((value) => {
+      if (this.txtFuel) {
+        this.txtFuel.hudFlash = value
       }
     })
-
-    this.tweenFuelChanged = this.tweens.addCounter({
-      from: 0,
-      to: 1,
-      yoyo: true,
-      repeat: 0,
-      persist: true,
-      duration: 100,
-      onUpdate: (tween) => {
-        if (!this.txtFuel) {
-          return
-        }
-
-        this.txtFuel.setFontSize(16 + (3 * tween.getValue()))
-      }
-    })
-
-    this.tweenBatteryChanged = this.tweens.addCounter({
-      from: 0,
-      to: 1,
-      yoyo: true,
-      repeat: 0,
-      persist: true,
-      duration: 100,
-      onUpdate: (tween) => {
-        if (!this.txtBattery) {
-          return
-        }
-
-        this.txtBattery.setFontSize(16 + (3 * tween.getValue()))
+    this.tweenBatteryChanged = this.addHudFlashTween((value) => {
+      if (this.txtBattery) {
+        this.txtBattery.hudFlash = value
       }
     })
 

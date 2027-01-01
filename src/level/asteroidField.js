@@ -29,6 +29,10 @@ import {
 } from '../render/asteroid.js'
 import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
+import { destroyColliders } from '../utils/physics.js'
+import { HUD_TEXT_STROKE_COLOR } from '../constants/theme.js'
+import { getResourceTextColor } from '../ui/resourceHud.js'
+import { uiBoldTextStyle } from '../ui/textStyle.js'
 
 export const asteroidFieldMethods = {
   initMiningField () {
@@ -103,17 +107,13 @@ export const asteroidFieldMethods = {
   },
 
   clearAsteroids () {
-    for (const collider of this.asteroidColliders) {
-      collider.destroy()
-    }
-    this.asteroidColliders = []
-
-    for (const asteroid of this.asteroids) {
+    const asteroids = this.asteroids
+    this.asteroids = []
+    for (const asteroid of asteroids) {
       if (asteroid?.destroy) {
         asteroid.destroy()
       }
     }
-    this.asteroids = []
   },
 
   registerAsteroidAsteroidColliders (asteroid) {
@@ -129,7 +129,8 @@ export const asteroidFieldMethods = {
       const collider = this.physics.add.collider(asteroid, other, (a, b) => {
         this.onAsteroidsCollide(a, b)
       })
-      this.asteroidColliders.push(collider)
+      asteroid.colliders.push(collider)
+      other.colliders?.push(collider)
     }
   },
 
@@ -259,9 +260,12 @@ export const asteroidFieldMethods = {
 
   registerGrappleOverlap (asteroid) {
     if (this.grappleHook?.active && this.grappleState === 'flying') {
-      this.physics.add.overlap(this.grappleHook, asteroid, () => {
-        this.onGrappleHitAsteroid(this.grappleHook, asteroid)
+      const hook = this.grappleHook
+      const overlap = this.physics.add.overlap(hook, asteroid, () => {
+        this.onGrappleHitAsteroid(hook, asteroid)
       })
+      asteroid.colliders.push(overlap)
+      hook.colliders?.push(overlap)
     }
   },
 
@@ -282,6 +286,8 @@ export const asteroidFieldMethods = {
     asteroid.isFragment = isFragment
     asteroid.resourceType = resourceType
     asteroid.resourceUnits = resourceUnits
+    // Colliders/overlaps involving this asteroid, destroyed with it.
+    asteroid.colliders = []
     asteroid.collisionDamage = isHazard
       ? Math.max(8, Math.round(radius * 0.55))
       : Math.max(4, Math.round(radius * 0.35))
@@ -324,6 +330,10 @@ export const asteroidFieldMethods = {
     asteroid.spinDirection = spinDirection
     asteroid.once('destroy', () => {
       spinTween.stop()
+      destroyColliders(asteroid.colliders)
+      // Collected fragments are destroyed without going through
+      // fractureAsteroid; drop them so they don't count toward the field cap.
+      this.removeAsteroidFromField(asteroid)
       if (asteroid.mineralLabel?.active) {
         asteroid.mineralLabel.destroy()
       }
@@ -333,17 +343,17 @@ export const asteroidFieldMethods = {
     })
 
     if (isFragment) {
-      this.physics.add.overlap(this.player, asteroid, () => {
+      asteroid.colliders.push(this.physics.add.overlap(this.player, asteroid, () => {
         if (asteroid?.active && !asteroid.isCollecting) {
           this.collectFragment(asteroid)
         }
-      })
+      }))
     } else {
-      this.physics.add.collider(this.player, asteroid, () => {
+      asteroid.colliders.push(this.physics.add.collider(this.player, asteroid, () => {
         if (asteroid?.active) {
           this.onAsteroidHitPlayer(asteroid)
         }
-      }, () => this.shouldPlayerPhysicsCollideWithAsteroid(asteroid))
+      }, () => this.shouldPlayerPhysicsCollideWithAsteroid(asteroid)))
     }
 
     this.registerGrappleOverlap(asteroid)
@@ -527,6 +537,7 @@ export const asteroidFieldMethods = {
       colors = asteroid.resourceColors
     }
 
+    asteroid.clear()
     drawAsteroid(asteroid, 0, 0, asteroid.radius, colors, asteroid.seedOffset ?? 0)
   },
 
@@ -553,13 +564,11 @@ export const asteroidFieldMethods = {
       return
     }
 
-    asteroid.mineralLabel = this.add.text(asteroid.x, asteroid.y - getAsteroidInteractionRadius(asteroid) - 16, '', {
-      fontFamily: 'sans-serif',
-      fontSize: 13,
-      color: '#dee3e7',
-      stroke: '#0f1720',
+    asteroid.mineralLabel = this.add.text(asteroid.x, asteroid.y - getAsteroidInteractionRadius(asteroid) - 16, '', uiBoldTextStyle(13, {
+      color: getResourceTextColor(asteroid.resourceType),
+      stroke: HUD_TEXT_STROKE_COLOR,
       strokeThickness: 3
-    })
+    }))
     asteroid.mineralLabel.setOrigin(0.5, 1)
     asteroid.mineralLabel.setDepth(12)
     asteroid.mineralLabel.setVisible(false)

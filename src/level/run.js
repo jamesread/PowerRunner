@@ -29,11 +29,8 @@ export const runMethods = {
     getAudio(this)?.playSfx(AUDIO_KEYS.SCORE_TICK)
     getAudio(this)?.playSfx(AUDIO_KEYS.DOCK_CLAMP)
 
-    this.beginReturnShipTransition((mothershipStart) => {
-      startMothershipTransition(this, 'level', {
-        flyInStartX: mothershipStart.x,
-        flyInStartY: mothershipStart.y
-      })
+    this.beginReturnShipTransition(() => {
+      startMothershipTransition(this)
     })
   },
 
@@ -48,6 +45,7 @@ export const runMethods = {
     this.canAutoDock = false
     this.fuelLostGraceMs = 0
     this.level = window.gameState.level
+    window.gameState.runLevel = this.level
     window.gameState.level++
 
     if (this.starfield) {

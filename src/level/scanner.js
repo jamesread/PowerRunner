@@ -5,9 +5,11 @@ import {
 import { getActiveGamepad, isGamepadScannerHeld } from '../input/gamepad.js'
 import { getScannerRange, getScannerMarkerColor } from '../utils/tools.js'
 import { worldToScreenPoint, isScreenPointVisible, getScreenEdgePointFromAngle } from '../utils/geometry.js'
-import { SPACE_ACCENT_COLOR } from '../constants/theme.js'
+import { HUD_PANEL_COLOR, HUD_PANEL_ALPHA, HUD_PANEL_BORDER_COLOR } from '../constants/theme.js'
 import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
+import { hasBatteryCharge } from '../state/ship.js'
+import { uiTextStyle } from '../ui/textStyle.js'
 
 export const scannerMethods = {
   createScannerHud () {
@@ -20,8 +22,8 @@ export const scannerMethods = {
     this.scanPulseGraphics = this.add.graphics()
     this.scanPulseGraphics.setDepth(6)
 
-    this.scannerChargeBg = this.add.rectangle(0, 0, 196, 18, 0x0f1720, 0.88)
-    this.scannerChargeBg.setStrokeStyle(1, SPACE_ACCENT_COLOR, 0.75)
+    this.scannerChargeBg = this.add.rectangle(0, 0, 196, 18, HUD_PANEL_COLOR, HUD_PANEL_ALPHA)
+    this.scannerChargeBg.setStrokeStyle(1, HUD_PANEL_BORDER_COLOR, 1)
     this.scannerChargeBg.setOrigin(0.5, 0.5)
     this.scannerChargeBg.setDepth(depth)
     this.scannerChargeBg.setScrollFactor(0)
@@ -33,11 +35,9 @@ export const scannerMethods = {
     this.scannerChargeFill.setScrollFactor(0)
     this.scannerChargeFill.setVisible(false)
 
-    this.scannerChargeText = this.add.text(0, 0, 'Scanner', {
-      fontFamily: 'sans-serif',
-      fontSize: 12,
+    this.scannerChargeText = this.add.text(0, 0, 'Scanner', uiTextStyle(12, {
       color: '#dee3e7'
-    })
+    }))
     this.scannerChargeText.setOrigin(0.5, 0.5)
     this.scannerChargeText.setDepth(depth + 2)
     this.scannerChargeText.setScrollFactor(0)
@@ -73,6 +73,7 @@ export const scannerMethods = {
   },
 
   resetScannerCharge () {
+    this.isScannerCharging = false
     this.scannerHoldMs = 0
     this.refreshScannerHudVisibility()
   },
@@ -264,7 +265,17 @@ export const scannerMethods = {
     }
 
     const pad = getActiveGamepad(this)
-    if (this.keyQ?.isDown || isGamepadScannerHeld(pad)) {
+    const isHeld = this.keyQ?.isDown || isGamepadScannerHeld(pad)
+
+    // An empty battery stops charging until the button is released.
+    if (!isHeld) {
+      this.scannerBatteryLockout = false
+    } else if (!hasBatteryCharge()) {
+      this.scannerBatteryLockout = true
+    }
+
+    if (isHeld && !this.scannerBatteryLockout) {
+      this.isScannerCharging = true
       this.scannerHoldMs += delta
       this.updateScannerChargeHud(true)
       this.updateScannerHudLayout()

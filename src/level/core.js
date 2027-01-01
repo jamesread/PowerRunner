@@ -12,6 +12,7 @@ import {
 import { updateResourceHudBoxes, formatCargoWithBankedLabel } from '../ui/resourceHud.js'
 import { getLevelScoreHudLabel } from '../utils/score.js'
 import { PLAYER_FUEL_MAX_DEFAULT } from '../constants/player.js'
+import { createLevelFx } from '../render/fx.js'
 
 export const coreMethods = {
   create () {
@@ -23,6 +24,8 @@ export const coreMethods = {
     this.keyPause.on('down', () => {
       this.togglePause()
     })
+    // A crossfade from the previous visit leaves the camera faded out.
+    this.cameras.main.setAlpha(1)
     this.starfield = createParallaxStarfield(this)
     renderParallaxStarfield(this, this.starfield)
     if (this.starfield.bg) {
@@ -38,6 +41,7 @@ export const coreMethods = {
     this.setupInput()
 
     this.createHud()
+    this.fx = createLevelFx(this)
     this.createDevMenu()
     this.createPauseMenu()
     this.registerLevelResizeHandler()
@@ -47,7 +51,6 @@ export const coreMethods = {
     this.startLevelMusic()
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.clearTransitionFx()
       this.stopLevelAudio()
     })
 
@@ -179,6 +182,7 @@ export const coreMethods = {
     this.updateLevelAudio(delta)
 
     this.renderPlayerThrusters(this.isThrusting, this.isReverseThrusting)
+    this.emitThrusterFx(delta)
     this.collectorPincerTimer += delta
     let pincerOpen = 0.25 + (((Math.sin(this.collectorPincerTimer * 0.011) + 1) / 2) * 0.7)
     if (this.collectorGrabPulseMs > 0) {
@@ -189,6 +193,13 @@ export const coreMethods = {
     this.renderPlayerDamageOverlay(delta)
     this.renderNanobotFx(delta)
 
+    this.refreshLevelHudReadouts()
+    this.checkAutoDock()
+    this.updateDockingNavHud()
+  },
+
+  // Puts current values in every HUD panel and lays them out.
+  refreshLevelHudReadouts () {
     updateResourceHudBoxes(this.resourceHudBoxes, getCargoAmount, formatCargoWithBankedLabel)
     this.txtLevel.setText(getLevelScoreHudLabel(this.level))
     syncHudTextBox(this.txtLevel)
@@ -220,10 +231,11 @@ export const coreMethods = {
     if (this.txtBattery) {
       this.txtBattery.setText(this.getBatteryHudLabel())
       syncHudTextBox(this.txtBattery)
-      applyBatteryHudStyle(this, this.txtBattery, window.gameState.batteryCurrent ?? 0, window.gameState.batteryMax ?? 100)
+      applyBatteryHudStyle(this, this.txtBattery, window.gameState.batteryCurrent ?? 0, window.gameState.batteryMax ?? 100, {
+        // A tool just cut out on an empty battery: draw the eye to it.
+        alert: this.tractorBatteryLockout || this.scannerBatteryLockout
+      })
     }
     this.updateLevelHudLayout()
-    this.checkAutoDock()
-    this.updateDockingNavHud()
   }
 }

@@ -1,4 +1,24 @@
 import { SPACE_BG_COLOR, SPACE_ACCENT_COLOR } from '../constants/theme.js'
+import { createGradientTexture } from './textures.js'
+
+// A faint, static nebula behind the stars: a few large soft clouds at fixed
+// positions, drawn once into a texture and stretched to fill the screen.
+const NEBULA_TEXTURE = 'fx-nebula'
+const NEBULA_CLOUDS = [
+  { x: 0.18, y: 0.28, r: 0.42, color: 0x3a2a6b, alpha: 0.32 },
+  { x: 0.84, y: 0.74, r: 0.46, color: 0x14495a, alpha: 0.3 },
+  { x: 0.62, y: 0.16, r: 0.28, color: 0x2a3d7a, alpha: 0.24 },
+  { x: 0.28, y: 0.88, r: 0.3, color: 0x4a2050, alpha: 0.22 }
+]
+
+function ensureNebulaTexture (scene) {
+  createGradientTexture(scene, NEBULA_TEXTURE, 512, 320, NEBULA_CLOUDS.map((cloud) => ({
+    x: cloud.x,
+    y: cloud.y,
+    r: cloud.r,
+    stops: [[0, cloud.color, cloud.alpha], [0.6, cloud.color, cloud.alpha * 0.35], [1, cloud.color, 0]]
+  })))
+}
 
 function createParallaxStarfield (scene, options = {}) {
   const width = scene.scale.width || scene.sys.game.canvas.width
@@ -13,6 +33,13 @@ function createParallaxStarfield (scene, options = {}) {
   const bg = scene.add.rectangle(0, 0, width, height, SPACE_BG_COLOR, 1)
   bg.setOrigin(0, 0)
   bg.setDepth(-40)
+
+  ensureNebulaTexture(scene)
+  const nebula = scene.add.image(0, 0, NEBULA_TEXTURE)
+  nebula.setOrigin(0, 0)
+  nebula.setDepth(-39)
+  nebula.setScrollFactor(0)
+  nebula.setDisplaySize(width, height)
 
   const starsGraphics = scene.add.graphics()
   starsGraphics.setDepth(-38)
@@ -46,6 +73,7 @@ function createParallaxStarfield (scene, options = {}) {
 
   return {
     bg,
+    nebula,
     width,
     height,
     starsGraphics,
@@ -64,6 +92,9 @@ function renderParallaxStarfield (scene, starfield, options = {}) {
   starfield.height = height
   if (starfield.bg) {
     starfield.bg.setSize(width, height)
+  }
+  if (starfield.nebula?.active) {
+    starfield.nebula.setDisplaySize(width, height)
   }
 
   const movement = options.movement

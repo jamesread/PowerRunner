@@ -9,7 +9,8 @@ import {
   getAsteroidOutlinePoints,
   getAsteroidHullRadius,
   getAsteroidMaxHullRadius,
-  getAsteroidInteractionRadius
+  getAsteroidInteractionRadius,
+  getAsteroidCraters
 } from '@/render/asteroid.js'
 import { RESOURCE_COLORS } from '@/constants/resources.js'
 import { MEDIUM_RADIUS, SMALL_ASTEROID_RADIUS_MAX, LARGE_RADIUS } from '@/constants/asteroids.js'
@@ -101,5 +102,34 @@ describe('asteroid hull geometry', () => {
 
     expect(getAsteroidInteractionRadius(asteroid)).toBe(51)
     expect(getAsteroidMaxHullRadius(LARGE_RADIUS)).toBeCloseTo(LARGE_RADIUS * 1.2, 5)
+  })
+})
+
+describe('getAsteroidCraters', () => {
+  it('is stable for a given seed', () => {
+    expect(getAsteroidCraters(LARGE_RADIUS, 3)).toEqual(getAsteroidCraters(LARGE_RADIUS, 3))
+  })
+
+  it('varies between seeds', () => {
+    expect(getAsteroidCraters(LARGE_RADIUS, 1)).not.toEqual(getAsteroidCraters(LARGE_RADIUS, 2))
+  })
+
+  it('gives large asteroids 2-4 craters and small ones 1-2', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const large = getAsteroidCraters(LARGE_RADIUS, seed).length
+      const small = getAsteroidCraters(SMALL_ASTEROID_RADIUS_MAX, seed).length
+      expect(large).toBeGreaterThanOrEqual(2)
+      expect(large).toBeLessThanOrEqual(4)
+      expect(small).toBeGreaterThanOrEqual(1)
+      expect(small).toBeLessThanOrEqual(2)
+    }
+  })
+
+  it('keeps every crater inside the asteroid', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      for (const crater of getAsteroidCraters(LARGE_RADIUS, seed)) {
+        expect(Math.hypot(crater.x, crater.y) + crater.r).toBeLessThan(0.75)
+      }
+    }
   })
 })

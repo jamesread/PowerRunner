@@ -5,6 +5,7 @@ import {
   LOADING_BAR_WIDTH,
   LOADING_BAR_HEIGHT
 } from '../constants/loading.js'
+import { uiTextStyle, uiBoldTextStyle } from './textStyle.js'
 
 function createLoadingScreen (scene, options = {}) {
   const depth = options.depth ?? 10000
@@ -16,21 +17,17 @@ function createLoadingScreen (scene, options = {}) {
   overlay.setScrollFactor(0)
   overlay.setDepth(depth)
 
-  const title = scene.add.text(0, 0, titleText, {
-    fontFamily: 'sans-serif',
-    fontSize: 34,
+  const title = scene.add.text(0, 0, titleText, uiBoldTextStyle(34, {
     color: '#dee3e7',
     letterSpacing: 4
-  })
+  }))
   title.setOrigin(0.5)
   title.setScrollFactor(0)
   title.setDepth(depth + 1)
 
-  const status = scene.add.text(0, 0, 'Loading assets...', {
-    fontFamily: 'sans-serif',
-    fontSize: 14,
+  const status = scene.add.text(0, 0, 'Loading assets...', uiTextStyle(14, {
     color: '#aeb9c6'
-  })
+  }))
   status.setOrigin(0.5)
   status.setScrollFactor(0)
   status.setDepth(depth + 1)
@@ -45,11 +42,9 @@ function createLoadingScreen (scene, options = {}) {
   barFill.setScrollFactor(0)
   barFill.setDepth(depth + 2)
 
-  const percent = scene.add.text(0, 0, '0%', {
-    fontFamily: 'sans-serif',
-    fontSize: 13,
+  const percent = scene.add.text(0, 0, '0%', uiTextStyle(13, {
     color: '#c9d3dc'
-  })
+  }))
   percent.setOrigin(0.5)
   percent.setScrollFactor(0)
   percent.setDepth(depth + 2)
@@ -118,11 +113,9 @@ function createLoadingScreen (scene, options = {}) {
 
     const depth = options.depth ?? 10000
 
-    enterHint = scene.add.text(0, 0, 'Press Enter or Space to begin', {
-      fontFamily: 'sans-serif',
-      fontSize: 14,
+    enterHint = scene.add.text(0, 0, 'Press Enter or Space to begin', uiTextStyle(14, {
       color: '#aeb9c6'
-    })
+    }))
     enterHint.setOrigin(0.5)
     enterHint.setScrollFactor(0)
     enterHint.setDepth(depth + 1)

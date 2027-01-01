@@ -1,30 +1,62 @@
-import { Phaser } from '../phaser.js'
-
-import { SPACE_ACCENT_COLOR } from '../constants/theme.js'
+import {
+  HUD_PANEL_COLOR,
+  HUD_PANEL_ALPHA,
+  HUD_PANEL_BORDER_COLOR,
+  HUD_PANEL_BORDER_ALPHA,
+  HUD_TEXT_COLOR,
+  HUD_METER_HEIGHT,
+  HUD_METER_GAP,
+  HUD_HULL_COLOR,
+  HUD_FUEL_COLOR,
+  HUD_BATTERY_COLOR,
+  HUD_WARNING_COLOR,
+  HUD_DANGER_COLOR
+} from '../constants/theme.js'
 import {
   FUEL_LOW_THRESHOLD,
-  BATTERY_LOW_THRESHOLD,
   CARGO_WARN_FILL_RATIO,
   PLAYER_FUEL_MAX_DEFAULT
 } from '../constants/player.js'
-import { getBatteryChargePercent } from '../utils/hudFormat.js'
+import { getBatteryChargePercent, getMeterRatio, getMeterLevel } from '../utils/hudFormat.js'
 
 const HUD_LINE_SPACING = Math.round(24 * 1.2 * 1.3)
 
+// Hull below this many HP is critical, whatever the ship's maximum.
+const HULL_CRITICAL_HP = 30
+
+function setHudPanelStyle (box) {
+  box.setFillStyle(HUD_PANEL_COLOR, HUD_PANEL_ALPHA)
+  box.setStrokeStyle(1, HUD_PANEL_BORDER_COLOR, HUD_PANEL_BORDER_ALPHA)
+}
+
+/**
+ * Creates a HUD label on a dark panel. With options.meter the panel also gets
+ * a gauge bar along its bottom edge, set with applyMeterHudStyle().
+ */
 function createHudText (scene, x, y, text, style, options = {}) {
   const paddingX = options.paddingX ?? 6
   const paddingY = options.paddingY ?? 4
   const minWidth = options.minWidth ?? 0
   const depth = options.depth ?? 5
+  const bottom = paddingY + (options.meter ? HUD_METER_HEIGHT + HUD_METER_GAP - 2 : 0)
 
-  const box = scene.add.rectangle(x - paddingX, y - paddingY, 0, 0, SPACE_ACCENT_COLOR, 0.55)
+  const box = scene.add.rectangle(x - paddingX, y - paddingY, 0, 0, HUD_PANEL_COLOR, HUD_PANEL_ALPHA)
   box.setOrigin(0, 0)
-  box.setStrokeStyle(1, 0x000000, 0.25)
+  setHudPanelStyle(box)
   box.setDepth(depth - 1)
 
-  const label = scene.add.text(x, y, text, style)
+  let meter = null
+  if (options.meter) {
+    meter = scene.add.rectangle(0, 0, 0, HUD_METER_HEIGHT, 0xffffff, 1)
+    meter.setOrigin(0, 0)
+    meter.setDepth(depth - 1)
+  }
+
+  const label = scene.add.text(x, y, text, { color: HUD_TEXT_COLOR, ...style })
   label.hudBox = box
-  label.hudPadding = { x: paddingX, y: paddingY, minWidth }
+  label.hudMeter = meter
+  label.hudMeterRatio = 1
+  label.hudPadding = { x: paddingX, y: paddingY, bottom, minWidth }
   label.setDepth(depth)
 
   syncHudTextBox(label)
@@ -41,7 +73,7 @@ function syncHudTextBox (label) {
   }
 
   const boxWidth = Math.max(label.width + (label.hudPadding.x * 2), label.hudPadding.minWidth)
-  const boxHeight = label.height + (label.hudPadding.y * 2)
+  const boxHeight = label.height + label.hudPadding.y + (label.hudPadding.bottom ?? label.hudPadding.y)
   const originX = label.originX ?? 0
   let boxLeft
 
@@ -55,6 +87,14 @@ function syncHudTextBox (label) {
 
   label.hudBox.setSize(boxWidth, boxHeight)
   label.hudBox.setPosition(boxLeft, label.y - label.hudPadding.y)
+
+  if (label.hudMeter) {
+    const inset = 3
+    const trackWidth = Math.max(0, boxWidth - (inset * 2))
+    label.hudMeter.setPosition(label.hudBox.x + inset, label.hudBox.y + boxHeight - inset - HUD_METER_HEIGHT)
+    label.hudMeter.setSize(trackWidth * (label.hudMeterRatio ?? 1), HUD_METER_HEIGHT)
+    label.hudMeter.setVisible(label.visible)
+  }
 }
 
 function layoutHudTextLeft (label, leftX, y) {
@@ -157,88 +197,89 @@ function blendHexColor (colorA, colorB, t) {
   return ((r << 16) | (g << 8) | b) >>> 0
 }
 
-function applyHullIntegrityHudStyle (scene, label, currentHealth, maxHealth) {
-  if (!label || !label.hudBox) {
+const METER_LEVEL_COLORS = {
+  low: HUD_WARNING_COLOR,
+  critical: HUD_DANGER_COLOR
+}
+
+/**
+ * Styles a gauge panel: fills its bar to value/max and colours it by level.
+ * Low turns the bar amber; critical turns it red and pulses the border.
+ * options.alert pulses the border quickly even when not critical (used when
+ * an empty battery has just cut out a tool). label.hudFlash (0-1, set by
+ * the "value changed" tweens) briefly brightens the panel.
+ */
+function applyMeterHudStyle (scene, label, options) {
+  if (!label?.hudBox) {
     return
   }
 
-  const maxHp = Math.max(1, maxHealth)
-  const hp = Math.max(0, currentHealth)
-  const ratio = Phaser.Math.Clamp(hp / maxHp, 0, 1)
+  const ratio = getMeterRatio(options.value, options.max)
+  const level = getMeterLevel(ratio, options.lowRatio, options.criticalRatio)
+  const barColor = METER_LEVEL_COLORS[level] ?? options.color
+  const time = scene.game.loop.time
 
-  let bgColor = blendHexColor(0xd83030, SPACE_ACCENT_COLOR, ratio)
-  let bgAlpha = Phaser.Math.Linear(0.86, 0.55, ratio)
-  let borderColor = blendHexColor(0x701414, 0x000000, ratio)
-  let borderAlpha = Phaser.Math.Linear(0.9, 0.25, ratio)
+  label.hudMeterRatio = ratio
+  if (label.hudMeter) {
+    label.hudMeter.setFillStyle(barColor, 1)
+  }
+  syncHudTextBox(label)
+
+  let fillColor = HUD_PANEL_COLOR
+  let borderColor = HUD_PANEL_BORDER_COLOR
+  let borderAlpha = HUD_PANEL_BORDER_ALPHA
   let borderWidth = 1
 
-  if (hp < 30) {
-    const pulse = (Math.sin(scene.game.loop.time * 0.02) + 1) / 2
-    bgColor = blendHexColor(bgColor, 0xff6868, pulse * 0.65)
-    bgAlpha = 0.66 + (pulse * 0.26)
-    borderColor = blendHexColor(0xb51f1f, 0xff9a9a, pulse * 0.55)
-    borderAlpha = 0.92
+  if (options.alert || level === 'critical') {
+    const speed = options.alert ? 0.03 : 0.012
+    const pulse = (Math.sin(time * speed) + 1) / 2
+    fillColor = blendHexColor(HUD_PANEL_COLOR, HUD_DANGER_COLOR, 0.12 + (pulse * 0.18))
+    borderColor = blendHexColor(HUD_DANGER_COLOR, 0xffc4c4, pulse * 0.5)
+    borderAlpha = 1
     borderWidth = 2
+  } else if (level === 'low') {
+    borderColor = HUD_WARNING_COLOR
   }
 
-  label.hudBox.setFillStyle(bgColor, bgAlpha)
+  if (label.hudFlash) {
+    fillColor = blendHexColor(fillColor, options.color, label.hudFlash * 0.35)
+  }
+
+  label.hudBox.setFillStyle(fillColor, HUD_PANEL_ALPHA)
   label.hudBox.setStrokeStyle(borderWidth, borderColor, borderAlpha)
+}
+
+function applyHullIntegrityHudStyle (scene, label, currentHealth, maxHealth) {
+  const max = Math.max(1, maxHealth)
+  applyMeterHudStyle(scene, label, {
+    value: currentHealth,
+    max,
+    color: HUD_HULL_COLOR,
+    lowRatio: 0.35,
+    criticalRatio: HULL_CRITICAL_HP / max
+  })
 }
 
 function applyFuelHudStyle (scene, label, currentFuel, maxFuel) {
-  if (!label || !label.hudBox) {
-    return
-  }
-
   const max = Math.max(1, maxFuel)
-  const fuel = Math.max(0, currentFuel)
-  const ratio = Phaser.Math.Clamp(fuel / max, 0, 1)
-
-  let bgColor = blendHexColor(0xd83030, 0xc8943a, ratio)
-  let bgAlpha = Phaser.Math.Linear(0.86, 0.55, ratio)
-  let borderColor = blendHexColor(0x701414, 0x000000, ratio)
-  let borderAlpha = Phaser.Math.Linear(0.9, 0.25, ratio)
-  let borderWidth = 1
-
-  if (fuel <= FUEL_LOW_THRESHOLD) {
-    const pulse = (Math.sin(scene.game.loop.time * 0.02) + 1) / 2
-    bgColor = blendHexColor(bgColor, 0xff6868, pulse * 0.65)
-    bgAlpha = 0.66 + (pulse * 0.26)
-    borderColor = blendHexColor(0xb51f1f, 0xff9a9a, pulse * 0.55)
-    borderAlpha = 0.92
-    borderWidth = 2
-  }
-
-  label.hudBox.setFillStyle(bgColor, bgAlpha)
-  label.hudBox.setStrokeStyle(borderWidth, borderColor, borderAlpha)
+  applyMeterHudStyle(scene, label, {
+    value: currentFuel,
+    max,
+    color: HUD_FUEL_COLOR,
+    lowRatio: FUEL_LOW_THRESHOLD / max,
+    criticalRatio: (FUEL_LOW_THRESHOLD / 2) / max
+  })
 }
 
-function applyBatteryHudStyle (scene, label, currentBattery, maxBattery) {
-  if (!label || !label.hudBox) {
-    return
-  }
-
-  const max = Math.max(1, maxBattery)
-  const charge = Math.max(0, currentBattery)
-  const ratio = Phaser.Math.Clamp(charge / max, 0, 1)
-
-  let bgColor = blendHexColor(0xd83030, 0x4a78a8, ratio)
-  let bgAlpha = Phaser.Math.Linear(0.86, 0.55, ratio)
-  let borderColor = blendHexColor(0x701414, 0x000000, ratio)
-  let borderAlpha = Phaser.Math.Linear(0.9, 0.25, ratio)
-  let borderWidth = 1
-
-  if (charge <= BATTERY_LOW_THRESHOLD) {
-    const pulse = (Math.sin(scene.game.loop.time * 0.02) + 1) / 2
-    bgColor = blendHexColor(bgColor, 0xff6868, pulse * 0.65)
-    bgAlpha = 0.66 + (pulse * 0.26)
-    borderColor = blendHexColor(0xb51f1f, 0xff9a9a, pulse * 0.55)
-    borderAlpha = 0.92
-    borderWidth = 2
-  }
-
-  label.hudBox.setFillStyle(bgColor, bgAlpha)
-  label.hudBox.setStrokeStyle(borderWidth, borderColor, borderAlpha)
+function applyBatteryHudStyle (scene, label, currentBattery, maxBattery, options = {}) {
+  applyMeterHudStyle(scene, label, {
+    value: currentBattery,
+    max: maxBattery,
+    color: HUD_BATTERY_COLOR,
+    lowRatio: 0.2,
+    criticalRatio: 0.05,
+    alert: options.alert
+  })
 }
 
 function formatHullHudLabel (currentHealth, maxHealth) {
@@ -260,44 +301,32 @@ function formatBatteryHudLabel (batteryCurrent, batteryMax) {
   return 'Battery: ' + getBatteryChargePercent(batteryCurrent, batteryMax) + '%'
 }
 
+/**
+ * Styles the cargo panel: the dark panel while there is room, an amber border
+ * once the hold is past CARGO_WARN_FILL_RATIO, and a pulsing red border when
+ * it is full.
+ */
 function applyCargoHudStyle (scene, label, currentCargo, maxCargo) {
-  if (!label || !label.hudBox) {
+  if (!label?.hudBox) {
     return
   }
 
-  const max = Math.max(1, maxCargo)
-  const cargo = Math.max(0, currentCargo)
-  const fillRatio = Phaser.Math.Clamp(cargo / max, 0, 1)
+  const fillRatio = getMeterRatio(currentCargo, maxCargo)
 
   if (fillRatio <= CARGO_WARN_FILL_RATIO) {
-    label.hudBox.setFillStyle(SPACE_ACCENT_COLOR, 0.55)
-    label.hudBox.setStrokeStyle(1, 0x000000, 0.25)
+    setHudPanelStyle(label.hudBox)
     return
   }
 
-  const statusT = Phaser.Math.Clamp(
-    (fillRatio - CARGO_WARN_FILL_RATIO) / (1 - CARGO_WARN_FILL_RATIO),
-    0,
-    1
-  )
-
-  let bgColor = blendHexColor(0xc8943a, 0xd83030, statusT)
-  let bgAlpha = Phaser.Math.Linear(0.55, 0.86, statusT)
-  let borderColor = blendHexColor(0x000000, 0x701414, statusT)
-  let borderAlpha = Phaser.Math.Linear(0.25, 0.9, statusT)
-  let borderWidth = 1
-
-  if (fillRatio >= 1) {
-    const pulse = (Math.sin(scene.game.loop.time * 0.02) + 1) / 2
-    bgColor = blendHexColor(bgColor, 0xff6868, pulse * 0.65)
-    bgAlpha = 0.66 + (pulse * 0.26)
-    borderColor = blendHexColor(0xb51f1f, 0xff9a9a, pulse * 0.55)
-    borderAlpha = 0.92
-    borderWidth = 2
+  if (fillRatio < 1) {
+    label.hudBox.setFillStyle(HUD_PANEL_COLOR, HUD_PANEL_ALPHA)
+    label.hudBox.setStrokeStyle(1, HUD_WARNING_COLOR, 1)
+    return
   }
 
-  label.hudBox.setFillStyle(bgColor, bgAlpha)
-  label.hudBox.setStrokeStyle(borderWidth, borderColor, borderAlpha)
+  const pulse = (Math.sin(scene.game.loop.time * 0.012) + 1) / 2
+  label.hudBox.setFillStyle(blendHexColor(HUD_PANEL_COLOR, HUD_DANGER_COLOR, 0.12 + (pulse * 0.18)), HUD_PANEL_ALPHA)
+  label.hudBox.setStrokeStyle(2, blendHexColor(HUD_DANGER_COLOR, 0xffc4c4, pulse * 0.5), 1)
 }
 
 export {
@@ -318,6 +347,8 @@ export {
   formatFuelHudLabel,
   formatBatteryHudLabel,
   blendHexColor,
+  setHudPanelStyle,
+  applyMeterHudStyle,
   applyHullIntegrityHudStyle,
   applyFuelHudStyle,
   applyBatteryHudStyle,

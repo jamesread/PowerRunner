@@ -1,0 +1,19 @@
+/*
+ * Exo 2 (https://github.com/googlefonts/Exo-2.0), SIL Open Font License 1.1:
+ * see OFL.txt. Latin subset, regular and semibold, from @fontsource/exo-2 6.0.2.
+ */
+@font-face {
+  font-family: 'Exo 2';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./exo-2-latin-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Exo 2';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('./exo-2-latin-600.woff2') format('woff2');
+}

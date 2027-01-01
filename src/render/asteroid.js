@@ -45,7 +45,7 @@ function getAsteroidColorsForResource (resourceType) {
 
   return {
     base: shadeHexColor(resourceColor, 0.92),
-    edge: shadeHexColor(resourceColor, 0.5),
+    edge: shadeHexColor(resourceColor, 0.42),
     crater: shadeHexColor(resourceColor, 1.3)
   }
 }
@@ -138,17 +138,68 @@ function getAsteroidMineralCapacity (radius, isHazard, isFragment) {
   return Math.max(2, Math.round(scaled * 0.85))
 }
 
+// Deterministic 0-1 value from an asteroid's seed, so its look is stable.
+function seededUnit (seedOffset, index, salt) {
+  const v = Math.sin((seedOffset * 12.9898) + (index * 78.233) + (salt * 37.719)) * 43758.5453
+  return v - Math.floor(v)
+}
+
+/**
+ * Crater layout for an asteroid: 2 to 4 craters (1 to 2 when small), placed
+ * from its seed so they differ between asteroids but never change.
+ * Positions and radii are fractions of the asteroid radius.
+ */
+function getAsteroidCraters (radius, seedOffset = 0) {
+  const isSmall = radius <= SMALL_ASTEROID_RADIUS_MAX
+  const count = (isSmall ? 1 : 2) + Math.floor(seededUnit(seedOffset, 0, 1) * (isSmall ? 2 : 3))
+  const craters = []
+
+  for (let i = 0; i < count; i++) {
+    const angle = seededUnit(seedOffset, i, 2) * Math.PI * 2
+    const dist = 0.1 + (seededUnit(seedOffset, i, 3) * 0.38)
+    craters.push({
+      x: Math.cos(angle) * dist,
+      y: Math.sin(angle) * dist,
+      r: 0.1 + (seededUnit(seedOffset, i, 4) * 0.13)
+    })
+  }
+
+  return craters
+}
+
+/**
+ * Draws a shaded asteroid, lit from the top left: a lighter facet towards the
+ * light, a dark rim, and seeded craters with a lit lower-right lip.
+ */
 function drawAsteroid (graphics, x, y, radius, colors, seedOffset = 0) {
   const points = getAsteroidOutlinePoints(x, y, radius, seedOffset)
+  const highlight = colors.highlight ?? shadeHexColor(colors.base, 1.18)
+  const craterFloor = colors.craterFloor ?? shadeHexColor(colors.base, 0.7)
+  const craterLip = colors.craterLip ?? shadeHexColor(colors.base, 1.25)
 
   graphics.fillStyle(colors.base, 1)
   graphics.fillPoints(points, true)
-  graphics.lineStyle(2, colors.edge, 0.9)
-  graphics.strokePoints(points, true)
 
-  graphics.fillStyle(colors.crater, 0.85)
-  graphics.fillCircle(x - (radius * 0.18), y - (radius * 0.12), radius * 0.24)
-  graphics.fillCircle(x + (radius * 0.2), y + (radius * 0.1), radius * 0.16)
+  // Lit facet: the outline shrunk towards the top-left.
+  const lit = points.map((p) => ({
+    x: x + ((p.x - x) * 0.7) - (radius * 0.12),
+    y: y + ((p.y - y) * 0.7) - (radius * 0.12)
+  }))
+  graphics.fillStyle(highlight, 0.35)
+  graphics.fillPoints(lit, true)
+
+  for (const crater of getAsteroidCraters(radius, seedOffset)) {
+    const cx = x + (crater.x * radius)
+    const cy = y + (crater.y * radius)
+    const cr = crater.r * radius
+    graphics.fillStyle(craterLip, 0.7)
+    graphics.fillCircle(cx + (cr * 0.18), cy + (cr * 0.18), cr)
+    graphics.fillStyle(craterFloor, 0.95)
+    graphics.fillCircle(cx, cy, cr)
+  }
+
+  graphics.lineStyle(2.5, colors.edge, 1)
+  graphics.strokePoints(points, true)
 }
 
 export {
@@ -165,5 +216,6 @@ export {
   getAsteroidMaxHullRadius,
   getAsteroidInteractionRadius,
   getAsteroidMineralCapacity,
+  getAsteroidCraters,
   drawAsteroid
 }

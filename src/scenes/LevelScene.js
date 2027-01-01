@@ -32,7 +32,6 @@ class LevelScene extends Phaser.Scene {
     this.directorPressure = 0.25
     this.currentBadChance = 0.35
     this.asteroids = []
-    this.asteroidColliders = []
     this.grappleState = 'idle'
     this.placedCharges = []
     this.isPaused = false
@@ -43,6 +42,11 @@ class LevelScene extends Phaser.Scene {
 
   init (data = {}) {
     this.shipTransitionData = data.shipTransition ?? null
+    // The scene instance is reused between runs, and a return to the
+    // mothership ends the scene mid-transition; start each run clean.
+    this.isShipTransitionActive = false
+    this.isReturningToMothership = false
+    this.isShipDestroying = false
   }
 }
 

@@ -6,6 +6,7 @@ import {
   TECH_TREE_ROW_HEIGHT,
   TECH_TREE_LAYOUT
 } from '../constants/techTree.js'
+import { uiBoldTextStyle } from '../ui/textStyle.js'
 
 function getTechTreeNodePosition (techId) {
   const node = TECH_TREE_LAYOUT[techId]
@@ -223,11 +224,9 @@ function createSimpleMenuButton (scene, x, y, label, onClick, options = {}) {
   btn.baseX = x
   btn.baseY = y
 
-  const text = scene.add.text(x, y, label, {
-    fontFamily: 'sans-serif',
-    fontSize: 18,
+  const text = scene.add.text(x, y, label, uiBoldTextStyle(18, {
     color: '#ffffff'
-  })
+  }))
   text.setOrigin(0.5)
   text.setDepth(12)
 
@@ -265,26 +264,30 @@ function layoutDeathScreen (scene) {
   const cx = width / 2
   const cy = height / 2
 
-  scene.txtTitle?.setPosition(cx, cy - 210)
-  scene.txtLevel?.setPosition(cx, cy - 168)
-  scene.txtScore?.setPosition(cx, cy - 132)
-  scene.txtRank?.setPosition(cx, cy - 100)
-  scene.txtBoardTitle?.setPosition(cx, cy - 68)
+  scene.txtTitle?.setPosition(cx, cy - 220)
+  scene.txtCause?.setPosition(cx, cy - 178)
+  scene.txtLevel?.setPosition(cx, cy - 150)
+  scene.txtScore?.setPosition(cx, cy - 114)
+  scene.txtRank?.setPosition(cx, cy - 84)
+  scene.txtBoardTitle?.setPosition(cx, cy - 54)
 
   for (let index = 0; index < (scene.scoreboardRows?.length ?? 0); index++) {
-    scene.scoreboardRows[index].setPosition(cx, cy - 42 + (index * 20))
+    scene.scoreboardRows[index].setPosition(cx, cy - 30 + (index * 20))
   }
 
   if (scene.btnNewGame) {
-    scene.btnNewGame.btn.setPosition(cx, cy + 188)
-    scene.btnNewGame.text.setPosition(cx, cy + 188)
-    scene.btnNewGame.shadow.setPosition(cx + 2, cy + 191)
+    scene.btnNewGame.btn.setPosition(cx, cy + 196)
+    scene.btnNewGame.text.setPosition(cx, cy + 196)
+    scene.btnNewGame.shadow.setPosition(cx + 2, cy + 199)
     scene.btnNewGame.btn.baseX = cx
-    scene.btnNewGame.btn.baseY = cy + 188
+    scene.btnNewGame.btn.baseY = cy + 196
   }
 
   if (scene.starfield?.bg) {
     scene.starfield.bg.setSize(width, height)
+  }
+  if (scene.starfield?.nebula?.active) {
+    scene.starfield.nebula.setDisplaySize(width, height)
   }
 }
 

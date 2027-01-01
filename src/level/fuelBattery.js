@@ -94,7 +94,7 @@ export const fuelBatteryMethods = {
 
       if (this.scanPulseActive) {
         drainPerSec += scannerDrain * BATTERY_SCAN_PULSE_DRAIN_MULT
-      } else if (this.keyQ?.isDown) {
+      } else if (this.isScannerCharging) {
         drainPerSec += scannerDrain
       }
     }

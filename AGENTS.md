@@ -104,6 +104,9 @@ AGENTS.md
 | `hud.js` | Level HUD layout |
 | `pause.js` | Pause overlay |
 | `devMenu.js` | F10 dev menu |
+| `nanobots.js` | Hull repair nanobots (toggle, battery drain, FX) |
+| `destruction.js` | Ship destruction sequence → death scene |
+| `shipTransition.js` | Undock / return-to-mothership ship animations |
 
 ### Global state (`src/state/GameState.js`)
 
@@ -120,7 +123,7 @@ Balance lives in `src/constants/`:
 - `asteroids.js` — sizes, mining field, docking distances, shield
 - `techTree.js` — layout and dependency edges
 - `resources.js` — iron / helium3 / crystal
-- `theme.js` — colors, gamepad dead zone
+- `theme.js` — colors, UI font, HUD panel and gauge styling, gamepad dead zone
 
 ---
 
@@ -139,6 +142,7 @@ When not paused: movement → fuel → grapple → drilling → tractor → scan
 | Q (hold) | Scanner |
 | F (hold) | Tractor |
 | Z | Explosive (while attached) |
+| T | Toggle hull repair nanobots |
 | Esc / P / Start / B | Pause |
 | F10 | Dev menu |
 
@@ -163,6 +167,9 @@ When not paused: movement → fuel → grapple → drilling → tractor → scan
 ### Rendering
 
 All art is `Graphics`-based — see `src/render/`. HUD elements use `setScrollFactor(0)`.
+
+- **Text:** create every text style with `uiTextStyle(size, overrides)` or `uiBoldTextStyle(...)` from `src/ui/textStyle.js`, never an inline `fontFamily`. The UI font (Exo 2, OFL) is bundled in `res/fonts/` and `main()` waits for it to load before starting Phaser.
+- **HUD panels:** use `createHudText()` from `src/ui/hud.js`. Pass `{ meter: true }` for a gauge, and style it with `applyMeterHudStyle()`.
 
 ---
 

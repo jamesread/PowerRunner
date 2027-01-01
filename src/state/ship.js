@@ -40,6 +40,11 @@ function consumeBattery (deltaMs, drainPerSec) {
   return window.gameState.batteryCurrent > 0
 }
 
+// Tractor beam and scanner need charge; the grapple works on an empty battery.
+function hasBatteryCharge () {
+  return (window.gameState.batteryCurrent ?? 0) > 0
+}
+
 function getScannerBatteryDrainRate (scannerLevel) {
   return BATTERY_DRAIN_SCANNER_BASE_PER_SEC + (scannerLevel * BATTERY_DRAIN_SCANNER_PER_LEVEL)
 }
@@ -70,6 +75,7 @@ export {
   prepareShipForUndock,
   consumeShipFuel,
   consumeBattery,
+  hasBatteryCharge,
   getScannerBatteryDrainRate,
   getNanobotBatteryDrainRate,
   getNanobotRepairRate

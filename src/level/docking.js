@@ -4,7 +4,8 @@ import {
 } from '../constants/asteroids.js'
 import { worldDistanceToMeters } from '../utils/tools.js'
 import { worldToScreenPoint, isScreenPointVisible, getScreenEdgePointFromAngle } from '../utils/geometry.js'
-import { SPACE_ACCENT_COLOR } from '../constants/theme.js'
+import { HUD_PANEL_COLOR, HUD_PANEL_ALPHA, HUD_PANEL_BORDER_COLOR, HUD_TEXT_COLOR } from '../constants/theme.js'
+import { uiTextStyle } from '../ui/textStyle.js'
 
 export const dockingMethods = {
   createDockingNavHud () {
@@ -14,17 +15,15 @@ export const dockingMethods = {
     this.dockNavArrow.setDepth(depth)
     this.dockNavArrow.setScrollFactor(0)
 
-    this.dockNavDistanceBg = this.add.rectangle(0, 0, 92, 26, 0x0f1720, 0.86)
-    this.dockNavDistanceBg.setStrokeStyle(1, SPACE_ACCENT_COLOR, 0.85)
+    this.dockNavDistanceBg = this.add.rectangle(0, 0, 92, 26, HUD_PANEL_COLOR, HUD_PANEL_ALPHA)
+    this.dockNavDistanceBg.setStrokeStyle(1, HUD_PANEL_BORDER_COLOR, 1)
     this.dockNavDistanceBg.setDepth(depth)
     this.dockNavDistanceBg.setOrigin(0.5, 0.5)
     this.dockNavDistanceBg.setScrollFactor(0)
 
-    this.dockNavDistanceText = this.add.text(0, 0, '', {
-      fontFamily: 'sans-serif',
-      fontSize: 13,
-      color: '#dee3e7'
-    })
+    this.dockNavDistanceText = this.add.text(0, 0, '', uiTextStyle(13, {
+      color: HUD_TEXT_COLOR
+    }))
     this.dockNavDistanceText.setOrigin(0.5, 0.5)
     this.dockNavDistanceText.setDepth(depth + 1)
     this.dockNavDistanceText.setScrollFactor(0)

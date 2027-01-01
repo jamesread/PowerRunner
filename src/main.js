@@ -5,6 +5,7 @@ import { BootScene } from './scenes/BootScene.js'
 import { MothershipScene } from './scenes/MothershipScene.js'
 import { LevelScene } from './scenes/LevelScene.js'
 import { DeathScene } from './scenes/DeathScene.js'
+import { loadUiFonts } from './ui/fonts.js'
 
 export function main () {
   const config = {
@@ -29,5 +30,9 @@ export function main () {
   }
 
   window.gameState = new GameState()
-  window.phaserGame = new Phaser.Game(config)
+
+  // Wait for the UI font, so no text is drawn in the fallback font first.
+  return loadUiFonts().then(() => {
+    window.phaserGame = new Phaser.Game(config)
+  })
 }

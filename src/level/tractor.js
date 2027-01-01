@@ -31,6 +31,8 @@ import {
   smoothTractorDisplayValue
 } from '../utils/tractorDisplay.js'
 import { getAsteroidInteractionRadius } from '../render/asteroid.js'
+import { hasBatteryCharge } from '../state/ship.js'
+import { uiTextStyle } from '../ui/textStyle.js'
 
 export const tractorMethods = {
   ensureTractorSlowdownLabel (asteroid) {
@@ -38,13 +40,11 @@ export const tractorMethods = {
       return
     }
 
-    asteroid.tractorSlowdownLabel = this.add.text(asteroid.x, asteroid.y - getAsteroidInteractionRadius(asteroid) - 28, '', {
-      fontFamily: 'sans-serif',
-      fontSize: 12,
+    asteroid.tractorSlowdownLabel = this.add.text(asteroid.x, asteroid.y - getAsteroidInteractionRadius(asteroid) - 28, '', uiTextStyle(12, {
       color: '#d6ecff',
       stroke: '#0f1720',
       strokeThickness: 3
-    })
+    }))
     asteroid.tractorSlowdownLabel.setOrigin(0.5, 1)
     asteroid.tractorSlowdownLabel.setDepth(13)
     asteroid.tractorSlowdownLabel.setVisible(false)
@@ -280,8 +280,19 @@ export const tractorMethods = {
   updateTractorBeam (delta) {
     const tractorLevel = window.gameState.tractorBeamLevel ?? 0
     const pad = getActiveGamepad(this)
+    const isHeld = this.keyF?.isDown || isGamepadTractorHeld(pad)
+
+    // An empty battery cuts the beam until the button is released. Without
+    // the lockout, idle frames recharge it from fuel and the beam flickers.
+    if (!isHeld) {
+      this.tractorBatteryLockout = false
+    } else if (!hasBatteryCharge()) {
+      this.tractorBatteryLockout = true
+    }
+
     this.isTractorBeamActive = tractorLevel > 0 &&
-      (this.keyF?.isDown || isGamepadTractorHeld(pad)) &&
+      isHeld &&
+      !this.tractorBatteryLockout &&
       this.grappleState !== 'pulling' &&
       !!this.player
     this.tractoredAsteroids = []

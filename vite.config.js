@@ -38,5 +38,19 @@ export default defineConfig({
         server.middlewares.use(audioCacheHeadersMiddleware)
       }
     }
-  ]
+  ],
+  build: {
+    // Phaser alone is ~1.4 MB minified and can't be split further; it gets its
+    // own chunk (below) so game-code changes don't invalidate its cache.
+    chunkSizeWarningLimit: 1600,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'phaser', test: /node_modules[\\/]phaser[\\/]/ }
+          ]
+        }
+      }
+    }
+  }
 })

@@ -15,6 +15,7 @@ import {
 import { DRILL_HEAD_PULSE, DRILL_OVERHEAT_BLAST_RADIUS, DRILL_OVERHEAT_DAMAGE_MIN, DRILL_OVERHEAT_DAMAGE_MAX } from '../constants/drillHeads.js'
 import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
+import { emitDrillSparks, shakeCamera } from '../render/fx.js'
 
 export const drillingMethods = {
   cycleDrillHead () {
@@ -110,7 +111,7 @@ export const drillingMethods = {
       }
     })
 
-    this.cameras.main.shake(160, 0.01)
+    shakeCamera(this, 1)
   },
 
   triggerAsteroidOverheatExplosion (asteroid) {
@@ -144,7 +145,7 @@ export const drillingMethods = {
     })
   },
 
-  renderDrillArm () {
+  renderDrillArm (delta = 0) {
     if (!this.drillArm) {
       return
     }
@@ -218,6 +219,10 @@ export const drillingMethods = {
     this.drillArm.fillStyle(0xffd36d, 0.55 + (pulse * 0.35))
     this.drillArm.fillCircle(sparkX, sparkY, 2)
     this.drillArm.fillCircle(armEndX - (Math.cos(angle) * 3), armEndY - (Math.sin(angle) * 3), 1.5)
+
+    if (delta > 0) {
+      emitDrillSparks(this.fx, armEndX, armEndY, angle + Math.PI, asteroid.resourceType, delta)
+    }
   },
 
   updateDrillHeatDecay (delta) {
@@ -295,6 +300,7 @@ export const drillingMethods = {
       if (this.tweenResourcesChanged) {
         this.tweenResourcesChanged.restart()
       }
+      this.showCargoPickup(resourceType, extracted)
 
       if (asteroid.mineralsRemaining <= 0) {
         asteroid.mineralsRemaining = 0
@@ -310,6 +316,6 @@ export const drillingMethods = {
       this.updateAsteroidMineralLabel(asteroid)
     }
 
-    this.renderDrillArm()
+    this.renderDrillArm(delta)
   }
 }

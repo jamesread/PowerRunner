@@ -1,5 +1,6 @@
 import { Phaser } from '../phaser.js'
 import { toggleGameFullscreen, getFullscreenLabel, registerFullscreenRefresh } from '../ui/fullscreen.js'
+import { uiTextStyle } from '../ui/textStyle.js'
 
 export const devMenuMethods = {
   createDevMenu () {
@@ -7,9 +8,9 @@ export const devMenuMethods = {
     this.isPhysicsDebugEnabled = false
 
     const menuDepth = 600
-    const titleStyle = { fontFamily: 'sans-serif', fontSize: 14, color: '#ffffff' }
-    const textStyle = { fontFamily: 'sans-serif', fontSize: 13, color: '#d9e1e8' }
-    const hintStyle = { fontFamily: 'sans-serif', fontSize: 11, color: '#c9d3dc' }
+    const titleStyle = uiTextStyle(14, { color: '#ffffff' })
+    const textStyle = uiTextStyle(13, { color: '#d9e1e8' })
+    const hintStyle = uiTextStyle(11, { color: '#c9d3dc' })
 
     this.devMenuBg = this.add.rectangle(12, 46, 280, 144, 0x0f1720, 0.9)
     this.devMenuBg.setOrigin(0, 0)

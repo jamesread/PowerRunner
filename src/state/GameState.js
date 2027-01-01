@@ -4,6 +4,8 @@ class GameState {
   constructor () {
     this.level = 1
     this.score = 0
+    // Level of the run in progress (level has already moved on to the next).
+    this.runLevel = null
     this.resources = {
       iron: 18,
       helium3: 10,
@@ -18,6 +20,8 @@ class GameState {
     this.batteryMax = 100
     this.batteryCurrent = this.batteryMax
     this.deathReason = null
+    // Cargo units in the hold when the last run ended in death.
+    this.runCargoLost = 0
     this.cargoMaxUnits = 50
     this.cargo = {
       iron: 0,

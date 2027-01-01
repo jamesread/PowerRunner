@@ -18,8 +18,13 @@ def progression(name):
 
 
 def boot(driver, seed):
-    deadline = time.time() + 15
+    deadline = time.time() + 30
     while time.time() < deadline:
+        # Pass the "Press Enter to begin" gate the way a player would.
+        driver.execute_script(
+            "const b = window.phaserGame && window.phaserGame.scene.getScene('boot');"
+            " if (b && b.awaitingEnter) { b.activateEnter(); }"
+        )
         ready = driver.execute_script(
             "return !!(window.phaserGame && window.phaserGame.isBooted &&"
             " window.phaserGame.scene.getScene('mothership') &&"

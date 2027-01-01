@@ -1,5 +1,5 @@
 import { Phaser } from '../phaser.js'
-import { addToCargo, resetCargo } from '../state/economy.js'
+import { addToCargo, resetCargo, getCargoTotal } from '../state/economy.js'
 import {
   PLAYER_MAX_SPEED,
   PLAYER_ROT_SPEED,
@@ -16,6 +16,9 @@ import {
 } from '../utils/grappleDock.js'
 import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
+import { emitExhaust, flashDamageVignette, shakeCamera, floatText } from '../render/fx.js'
+import { RESOURCE_LABELS } from '../constants/resources.js'
+import { getResourceTextColor } from '../ui/resourceHud.js'
 
 export const playerMethods = {
   onAsteroidHitPlayer (asteroid) {
@@ -64,7 +67,36 @@ export const playerMethods = {
 
   triggerShipDamageFeedback () {
     this.damagePulseMs = 260
-    this.cameras.main.shake(120, 0.004)
+  },
+
+  // Exhaust particles from whichever nozzle is firing (see renderPlayerThrusters).
+  emitThrusterFx (delta) {
+    if (!this.fx || !this.player?.active || this.isShipDestroying) {
+      return
+    }
+
+    const nozzle = 27 * this.playerShipMetrics.scale
+    const heading = this.shipHeading
+    const isEmergency = !!this.isEmergencyThrusting
+
+    if (this.isThrusting) {
+      const x = this.player.x - (Math.cos(heading) * nozzle)
+      const y = this.player.y - (Math.sin(heading) * nozzle)
+      emitExhaust(this.fx, x, y, heading + Math.PI, delta, isEmergency)
+    } else if (this.isReverseThrusting) {
+      const x = this.player.x + (Math.cos(heading) * nozzle)
+      const y = this.player.y + (Math.sin(heading) * nozzle)
+      emitExhaust(this.fx, x, y, heading, delta, isEmergency)
+    }
+  },
+
+  // "+2 Iron" rising from the ship when cargo is collected.
+  showCargoPickup (resourceType, amount) {
+    if (!this.player?.active) {
+      return
+    }
+
+    floatText(this, this.player.x, this.player.y - 22, '+' + amount + ' ' + RESOURCE_LABELS[resourceType], getResourceTextColor(resourceType))
   },
 
   createPlayer () {
@@ -391,6 +423,7 @@ export const playerMethods = {
 
     this.activeResourcePulseKey = resourceType
     this.tweenResourcesChanged.restart()
+    this.showCargoPickup(resourceType, amount)
     return true
   },
 
@@ -399,11 +432,25 @@ export const playerMethods = {
       return
     }
 
+    // No damage during the undock/dock animations: update() is suspended
+    // then, so a destruction started here would never finish.
+    if (x < 0 && (this.isShipTransitionActive || this.isReturningToMothership)) {
+      return
+    }
+
     window.gameState.playerCurrentHealth += x
     window.gameState.playerCurrentHealth = Math.max(0, window.gameState.playerCurrentHealth)
 
+    if (x < 0) {
+      // A 25 HP hit gives the full flash; small knocks still register.
+      const strength = Phaser.Math.Clamp(-x / 25, 0.25, 1)
+      flashDamageVignette(this, this.fx, strength)
+      shakeCamera(this, strength * 0.8)
+    }
+
     if (window.gameState.playerCurrentHealth <= 0) {
       window.gameState.deathReason = 'hull'
+      window.gameState.runCargoLost = getCargoTotal()
       resetCargo()
       this.tweenHpChanged.restart()
       this.beginShipDestruction()
@@ -419,6 +466,7 @@ export const playerMethods = {
     }
 
     window.gameState.deathReason = 'lost'
+    window.gameState.runCargoLost = getCargoTotal()
     resetCargo()
     getAudio(this)?.stopAllLoops()
     getAudio(this)?.stopMusic(500)

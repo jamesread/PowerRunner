@@ -7,6 +7,8 @@ import {
   HAZARD_MUSIC_HULL_RATIO
 } from '../constants/audio.js'
 
+const AUDIO_UNLOCK_TIMEOUT_MS = 500
+
 const POSITIONAL_AUDIO_FULL_VOLUME_RADIUS = 220
 const POSITIONAL_AUDIO_SILENCE_RADIUS = 1600
 const POSITIONAL_AUDIO_MIN_ATTENUATION = 0.05
@@ -175,9 +177,13 @@ export class AudioManager {
 
     const context = soundManager?.context
     if (context?.state === 'suspended') {
-      try {
-        await context.resume()
-      } catch (_) {}
+      // Without a user gesture (a gamepad press is not one) resume() never
+      // settles, so don't let it hold up the game: audio unlocks on the next
+      // key press or click instead.
+      await Promise.race([
+        context.resume().catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, AUDIO_UNLOCK_TIMEOUT_MS))
+      ])
     }
 
     this.onAudioUnlocked()

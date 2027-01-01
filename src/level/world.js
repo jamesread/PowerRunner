@@ -1,5 +1,5 @@
 import { Phaser } from '../phaser.js'
-import { buildLevelMothershipLayout, drawMothershipHull } from '../render/mothership.js'
+import { buildLevelMothershipLayout, drawMothershipHull, drawMothershipThrusters } from '../render/mothership.js'
 import { WORLD_SCALE } from '../constants/player.js'
 import {
   MOTHERSHIP_SHIELD_RADIUS,
@@ -38,6 +38,9 @@ export const worldMethods = {
     this.fieldMothership = this.add.graphics()
     this.fieldMothership.setDepth(-2)
     drawMothershipHull(this.fieldMothership, this.mothershipLayout)
+    this.fieldMothershipThrusters = this.add.graphics()
+    this.fieldMothershipThrusters.setDepth(-3)
+    drawMothershipThrusters(this.fieldMothershipThrusters, this.mothershipLayout, 0.6)
 
     this.mothershipShieldRadius = MOTHERSHIP_SHIELD_RADIUS
     this.shieldPulseTimer = 0
@@ -50,6 +53,11 @@ export const worldMethods = {
     )
     this.shieldGraphic.setStrokeStyle(2, 0x8fcbe8, 0.32)
     this.shieldGraphic.setDepth(-1)
+
+    // A wide, faint band outside the shield edge, pulsing with it.
+    this.shieldGlow = this.add.circle(this.mothershipCenterX, this.mothershipCenterY, this.mothershipShieldRadius + 4)
+    this.shieldGlow.setStrokeStyle(10, 0x8fcbe8, 0.08)
+    this.shieldGlow.setDepth(-1)
 
     this.mothershipShieldBody = this.add.circle(
       this.mothershipCenterX,
@@ -74,9 +82,10 @@ export const worldMethods = {
       return
     }
 
-    this.physics.add.overlap(this.mothershipShieldBody, asteroid, () => {
+    const overlap = this.physics.add.overlap(this.mothershipShieldBody, asteroid, () => {
       this.onAsteroidHitShield(asteroid)
     })
+    asteroid.colliders?.push(overlap)
   },
 
   updateMothershipShield (delta) {
@@ -87,6 +96,11 @@ export const worldMethods = {
     this.shieldPulseTimer += delta
     const pulse = 0.24 + (((Math.sin(this.shieldPulseTimer * 0.0035) + 1) / 2) * 0.22)
     this.shieldGraphic.setStrokeStyle(2, 0x8fcbe8, pulse)
+    this.shieldGlow?.setStrokeStyle(10, 0x8fcbe8, pulse * 0.3)
+    // The barge holds station on idling engines.
+    if (this.fieldMothershipThrusters) {
+      drawMothershipThrusters(this.fieldMothershipThrusters, this.mothershipLayout, 0.6)
+    }
   },
 
   repelAsteroidFromShield (asteroid, angle, speedScale = 1) {
@@ -100,6 +114,30 @@ export const worldMethods = {
     const speed = Phaser.Math.Between(speedMin, speedMax)
     asteroid.body.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed)
     asteroid.shieldHitCooldownMs = SHIELD_HIT_COOLDOWN_MS
+    this.spawnShieldRipple(asteroid)
+  },
+
+  // A ring spreading from the point on the shield edge nearest the asteroid.
+  spawnShieldRipple (asteroid) {
+    if (!this.shieldGraphic) {
+      return
+    }
+
+    const angle = Math.atan2(asteroid.y - this.mothershipCenterY, asteroid.x - this.mothershipCenterX)
+    const x = this.mothershipCenterX + (Math.cos(angle) * this.mothershipShieldRadius)
+    const y = this.mothershipCenterY + (Math.sin(angle) * this.mothershipShieldRadius)
+    const ripple = this.add.circle(x, y, 14)
+    ripple.setStrokeStyle(2, 0xd6ecff, 0.85)
+    ripple.setDepth(-1)
+
+    this.tweens.add({
+      targets: ripple,
+      scale: 3.2,
+      alpha: 0,
+      duration: 420,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ripple.destroy()
+    })
   },
 
   repelAsteroidFromCollision (asteroid, fromAsteroid) {

@@ -5,6 +5,7 @@ import {
   prepareShipForUndock,
   consumeShipFuel,
   consumeBattery,
+  hasBatteryCharge,
   getScannerBatteryDrainRate,
   getNanobotBatteryDrainRate,
   getNanobotRepairRate
@@ -37,6 +38,14 @@ describe('ship fuel and battery', () => {
     consumeBattery(500, 20)
 
     expect(window.gameState.batteryCurrent).toBe(0)
+  })
+
+  it('reports whether the battery has charge left', () => {
+    window.gameState.batteryCurrent = 0.01
+    expect(hasBatteryCharge()).toBe(true)
+
+    window.gameState.batteryCurrent = 0
+    expect(hasBatteryCharge()).toBe(false)
   })
 
   it('refuel and recharge restore max values after depletion', () => {

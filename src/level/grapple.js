@@ -5,6 +5,7 @@ import {
   getGrappleCooldownMs
 } from '../utils/upgrades.js'
 import { isCollectOnlyAsteroid } from '../utils/asteroids.js'
+import { destroyColliders } from '../utils/physics.js'
 import { getAsteroidInteractionRadius } from '../render/asteroid.js'
 import { GRAPPLE_ATTACH_DISTANCE, GRAPPLE_DETACH_GRACE_MS } from '../constants/player.js'
 import { rotateAsteroidLocalPoint, worldPointToAsteroidLocal } from '../utils/geometry.js'
@@ -324,19 +325,25 @@ export const grappleMethods = {
 
     this.grappleHook = hook
     this.grappleState = 'flying'
+    // Overlaps between this hook and each asteroid, destroyed with the hook.
+    hook.colliders = []
+
     getAudio(this)?.playSfx(AUDIO_KEYS.GRAPPLE_FIRE, {
       source: { x: this.player?.x, y: this.player?.y }
     })
 
     for (const asteroid of this.asteroids) {
       if (asteroid?.active && !isCollectOnlyAsteroid(asteroid)) {
-        this.physics.add.overlap(hook, asteroid, () => {
+        const overlap = this.physics.add.overlap(hook, asteroid, () => {
           this.onGrappleHitAsteroid(hook, asteroid)
         })
+        hook.colliders.push(overlap)
+        asteroid.colliders?.push(overlap)
       }
     }
 
     hook.once('destroy', () => {
+      destroyColliders(hook.colliders)
       if (this.grappleHook === hook) {
         this.grappleHook = null
         if (this.grappleState === 'flying') {

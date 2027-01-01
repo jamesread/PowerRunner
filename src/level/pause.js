@@ -14,6 +14,7 @@ import {
   tryAdjustAudioVolume,
   isVolumeMenuButton
 } from '../ui/audioVolumeMenu.js'
+import { uiTextStyle, uiBoldTextStyle } from '../ui/textStyle.js'
 
 export const pauseMethods = {
   createPauseMenu () {
@@ -26,20 +27,16 @@ export const pauseMethods = {
     this.pauseOverlay.setScrollFactor(0)
     this.pauseOverlay.setDepth(depth)
 
-    this.pauseTitle = this.add.text(0, 0, 'PAUSED', {
-      fontFamily: 'sans-serif',
-      fontSize: 38,
+    this.pauseTitle = this.add.text(0, 0, 'PAUSED', uiBoldTextStyle(38, {
       color: '#dee3e7'
-    })
+    }))
     this.pauseTitle.setOrigin(0.5)
     this.pauseTitle.setScrollFactor(0)
     this.pauseTitle.setDepth(depth + 1)
 
-    this.pauseHint = this.add.text(0, 0, 'Left / Right adjusts volume  |  Esc / P to resume', {
-      fontFamily: 'sans-serif',
-      fontSize: 14,
+    this.pauseHint = this.add.text(0, 0, 'Left / Right adjusts volume  |  Esc / P / Start / Select to resume', uiTextStyle(14, {
       color: '#aeb9c6'
-    })
+    }))
     this.pauseHint.setOrigin(0.5)
     this.pauseHint.setScrollFactor(0)
     this.pauseHint.setDepth(depth + 1)
