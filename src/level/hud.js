@@ -1,11 +1,22 @@
 import { Phaser } from '../phaser.js'
-import { RESOURCE_TYPES } from '../constants/resources.js'
 import { getCargoAmount } from '../state/economy.js'
 import {
   createHudText,
-  syncHudTextBox
+  syncHudTextBox,
+  layoutHudTextLeft,
+  layoutHudTextRight,
+  layoutHudTextCenter,
+  HUD_LEFT_MARGIN,
+  HUD_RIGHT_MARGIN,
+  HUD_LINE_SPACING
 } from '../ui/hud.js'
-import { createResourceHudBoxes, updateResourceHudBoxes } from '../ui/resourceHud.js'
+import {
+  createResourceHudBoxes,
+  updateResourceHudBoxes,
+  formatCargoWithBankedLabel
+} from '../ui/resourceHud.js'
+
+const HUD_ROW_Y = 10
 
 export const hudMethods = {
   registerLevelResizeHandler () {
@@ -21,19 +32,16 @@ export const hudMethods = {
     this.layoutPauseMenu()
   },
 
-  getResourceHudEndX () {
-    let xOffset = this.resourceHudBoxes?.x ?? 10
+  getShipReadoutEndX () {
+    let maxRight = HUD_LEFT_MARGIN
 
-    if (this.resourceHudBoxes?.items) {
-      for (const resourceKey of RESOURCE_TYPES) {
-        const hudItem = this.resourceHudBoxes.items[resourceKey]
-        if (hudItem?.label?.hudBox) {
-          xOffset = hudItem.label.hudBox.x + hudItem.label.hudBox.width + this.resourceHudBoxes.gap
-        }
+    for (const label of [this.txtHp, this.txtFuel, this.txtBattery]) {
+      if (label?.hudBox) {
+        maxRight = Math.max(maxRight, label.hudBox.x + label.hudBox.width)
       }
     }
 
-    return xOffset
+    return maxRight
   },
 
   updateLevelHudLayout () {
@@ -42,36 +50,50 @@ export const hudMethods = {
     }
 
     const width = this.scale.width || this.sys.game.canvas.width
-    const hudGap = 16
-    const hudPaddingX = 12
-    const row1Y = 10
-    const row2Y = 34
+    const row1Y = HUD_ROW_Y
+    const leftX = HUD_LEFT_MARGIN
+    const rightX = width - HUD_RIGHT_MARGIN
 
-    const hpX = width - 222
-    this.txtHp.setPosition(hpX, row1Y)
-    syncHudTextBox(this.txtHp)
+    layoutHudTextLeft(this.txtHp, leftX, row1Y)
 
     if (this.txtFuel) {
-      this.txtFuel.setPosition(this.txtHp.hudBox.x, row1Y + 24)
-      syncHudTextBox(this.txtFuel)
+      layoutHudTextLeft(this.txtFuel, leftX, row1Y + HUD_LINE_SPACING)
     }
 
     if (this.txtBattery) {
-      this.txtBattery.setPosition(this.txtHp.hudBox.x, row1Y + 48)
-      syncHudTextBox(this.txtBattery)
+      layoutHudTextLeft(this.txtBattery, leftX, row1Y + (HUD_LINE_SPACING * 2))
     }
 
-    this.txtLevel.setPosition(this.getResourceHudEndX() + hudPaddingX, row1Y)
+    updateResourceHudBoxes(
+      this.resourceHudBoxes,
+      getCargoAmount,
+      formatCargoWithBankedLabel,
+      { rightX, y: row1Y }
+    )
+
+    layoutHudTextCenter(this.txtLevel, width / 2, row1Y)
     syncHudTextBox(this.txtLevel)
 
-    const row2Start = (this.resourceHudBoxes?.x ?? 10) + hudPaddingX
-    this.txtCargo.setPosition(row2Start, row2Y)
+    const cargoY = row1Y + HUD_LINE_SPACING
+    layoutHudTextRight(this.txtCargo, rightX, cargoY)
     syncHudTextBox(this.txtCargo)
 
+    const chargesY = cargoY + HUD_LINE_SPACING
     if (this.txtCharges) {
-      const chargesX = this.txtCargo.hudBox.x + this.txtCargo.hudBox.width + hudGap + hudPaddingX
-      this.txtCharges.setPosition(chargesX, row2Y)
+      layoutHudTextRight(this.txtCharges, rightX, chargesY)
       syncHudTextBox(this.txtCharges)
+    }
+
+    if (this.txtDrill?.active) {
+      const drillLabel = this.getDrillHudLabel?.() ?? ''
+      const showDrill = drillLabel.length > 0
+      this.txtDrill.setVisible(showDrill)
+      this.txtDrill.hudBox?.setVisible(showDrill)
+
+      if (showDrill) {
+        const height = this.scale.height || this.sys.game.canvas.height
+        layoutHudTextLeft(this.txtDrill, leftX, height - 36)
+      }
     }
   },
 
@@ -90,6 +112,8 @@ export const hudMethods = {
       this.txtLevel?.hudBox,
       this.txtCharges,
       this.txtCharges?.hudBox,
+      this.txtDrill,
+      this.txtDrill?.hudBox,
       this.dockNavArrow,
       this.dockNavDistanceBg,
       this.dockNavDistanceText,
@@ -112,12 +136,15 @@ export const hudMethods = {
     const textStyle = { color: '#000000', fontSize: 16, fontFamily: 'sans-serif' }
 
     this.resourceHudBoxes = createResourceHudBoxes(this, 10, 10, { gap: 16, style: textStyle })
-    this.txtHp = createHudText(this, 0, 10, 'hull', textStyle, { minWidth: 160 })
-    this.txtFuel = createHudText(this, 0, 34, 'fuel', textStyle, { minWidth: 160 })
-    this.txtBattery = createHudText(this, 0, 58, 'battery', textStyle, { minWidth: 160 })
-    this.txtLevel = createHudText(this, 0, 10, 'lvl', textStyle, { minWidth: 92 })
-    this.txtCargo = createHudText(this, 0, 34, 'cargo', textStyle, { minWidth: 110 })
-    this.txtCharges = createHudText(this, 0, 34, 'charges', textStyle, { minWidth: 140 })
+    this.txtHp = createHudText(this, 0, HUD_ROW_Y, 'hull', textStyle, { minWidth: 160 })
+    this.txtFuel = createHudText(this, 0, HUD_ROW_Y + HUD_LINE_SPACING, 'fuel', textStyle, { minWidth: 160 })
+    this.txtBattery = createHudText(this, 0, HUD_ROW_Y + (HUD_LINE_SPACING * 2), 'battery', textStyle, { minWidth: 160 })
+    this.txtLevel = createHudText(this, 0, HUD_ROW_Y, 'lvl', textStyle, { minWidth: 190 })
+    this.txtCargo = createHudText(this, 0, HUD_ROW_Y + HUD_LINE_SPACING, 'cargo', textStyle, { minWidth: 110 })
+    this.txtCharges = createHudText(this, 0, HUD_ROW_Y + HUD_LINE_SPACING, 'charges', textStyle, { minWidth: 140 })
+    this.txtDrill = createHudText(this, 0, HUD_ROW_Y + HUD_LINE_SPACING, 'drill', textStyle, { minWidth: 170 })
+    this.txtDrill.setVisible(false)
+    this.txtDrill.hudBox.setVisible(false)
 
     this.tweenResourcesChanged = this.tweens.addCounter({
       from: 0,
@@ -190,7 +217,7 @@ export const hudMethods = {
     this.createDockingNavHud()
     this.createScannerHud()
 
-    updateResourceHudBoxes(this.resourceHudBoxes, getCargoAmount)
+    updateResourceHudBoxes(this.resourceHudBoxes, getCargoAmount, formatCargoWithBankedLabel)
     this.updateLevelHudLayout()
   }
 }

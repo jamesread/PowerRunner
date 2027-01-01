@@ -1,4 +1,5 @@
 import { RESOURCE_TYPES } from '../constants/resources.js'
+import { awardResourceMinedScore, awardResourceDeliveredScore } from '../utils/score.js'
 
 function getResourceAmount (resourceKey) {
   return window.gameState.resources[resourceKey] ?? 0
@@ -33,6 +34,7 @@ function addToCargo (resourceKey, amount = 1) {
   }
 
   window.gameState.cargo[resourceKey] = getCargoAmount(resourceKey) + units
+  awardResourceMinedScore(resourceKey, units)
   return true
 }
 
@@ -44,6 +46,7 @@ function transferCargoUnit (resourceKey) {
 
   window.gameState.cargo[resourceKey] = amount - 1
   addResource(resourceKey, 1)
+  awardResourceDeliveredScore(resourceKey, 1)
   return true
 }
 

@@ -47,7 +47,9 @@ export const drillingMethods = {
     const drillHead = getActiveDrillHead()
     if (drillHead === DRILL_HEAD_PULSE && asteroid.resourceType === 'crystal') {
       asteroid.drillHeat = DRILL_HEAT_MAX
-      getAudio(this)?.playSfx(AUDIO_KEYS.DRILL_PULSE_BURST)
+      getAudio(this)?.playSfx(AUDIO_KEYS.DRILL_PULSE_BURST, {
+        source: { x: asteroid.x, y: asteroid.y }
+      })
       this.triggerAsteroidOverheatExplosion(asteroid)
     }
   },
@@ -119,7 +121,9 @@ export const drillingMethods = {
 
     const blastX = asteroid.x
     const blastY = asteroid.y
-    getAudio(this)?.playSfx(AUDIO_KEYS.DRILL_OVERHEAT)
+    getAudio(this)?.playSfx(AUDIO_KEYS.DRILL_OVERHEAT, {
+      source: { x: blastX, y: blastY }
+    })
 
     if (this.grappleTarget === asteroid) {
       this.releaseGrapple()
@@ -295,7 +299,9 @@ export const drillingMethods = {
       if (asteroid.mineralsRemaining <= 0) {
         asteroid.mineralsRemaining = 0
         asteroid.isDepleted = true
-        getAudio(this)?.playSfx(AUDIO_KEYS.MINERAL_DEPLETED)
+        getAudio(this)?.playSfx(AUDIO_KEYS.MINERAL_DEPLETED, {
+          source: { x: asteroid.x, y: asteroid.y }
+        })
         this.refreshAsteroidVisual(asteroid)
         this.removeScannedAsteroidMarker(asteroid)
         this.stopDrilling()

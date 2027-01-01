@@ -7,7 +7,8 @@ import {
   MEDIUM_ASTEROID_RADIUS_MAX,
   LARGE_RADIUS,
   HUGE_ASTEROID_RADIUS_MAX,
-  MINING_LEVEL_SCALE_MAX
+  MINING_LEVEL_SCALE_MAX,
+  DIFFICULTY_PROGRESS_RATE
 } from '../constants/asteroids.js'
 
 function getAsteroidSizeTier (radius) {
@@ -81,8 +82,16 @@ function getFieldAsteroidSpawnRadius (minRadius, maxRadius) {
   return Phaser.Math.Between(minRadius, Math.max(minRadius, mediumMax))
 }
 
+function getDifficultyScaledLevel (level) {
+  return Math.max(1, level) * DIFFICULTY_PROGRESS_RATE
+}
+
 function getMiningFieldProgress (level) {
-  return Phaser.Math.Clamp((Math.max(1, level) - 1) / MINING_LEVEL_SCALE_MAX, 0, 1)
+  return Phaser.Math.Clamp(
+    ((Math.max(1, level) - 1) / MINING_LEVEL_SCALE_MAX) * DIFFICULTY_PROGRESS_RATE,
+    0,
+    1
+  )
 }
 
 function getFractureAvailableSlots (fieldCount, maxCount) {
@@ -138,6 +147,7 @@ function getFractureChildCount (radius, isHazard, fieldCount, maxCount) {
 
 function getMiningFieldParams (level) {
   const progress = getMiningFieldProgress(level)
+  const scaledLevel = getDifficultyScaledLevel(level)
 
   const minRadius = Math.round(Phaser.Math.Linear(MEDIUM_RADIUS, MEDIUM_RADIUS + 4, progress))
   const maxRadius = Math.round(Phaser.Math.Linear(HUGE_ASTEROID_RADIUS_MAX, LARGE_RADIUS + 10, progress))
@@ -146,7 +156,7 @@ function getMiningFieldParams (level) {
   const spinDurationMax = Math.round(Phaser.Math.Linear(16000, 3600, progress))
 
   const baseCount = Phaser.Math.Linear(10, 6, progress)
-  const levelBonus = Math.sqrt(Math.max(1, level)) * Phaser.Math.Linear(0.75, 0.2, progress)
+  const levelBonus = Math.sqrt(scaledLevel) * Phaser.Math.Linear(0.75, 0.2, progress)
   const asteroidCount = Math.max(4, Math.round(baseCount + levelBonus))
 
   const minSpawnDistFromOrigin = Math.round(Phaser.Math.Linear(200, 420, progress))
@@ -177,6 +187,7 @@ export {
   shouldShieldDeflectOnly,
   canAsteroidFracture,
   getFractureChildCount,
+  getDifficultyScaledLevel,
   getMiningFieldProgress,
   getMiningFieldParams
 }

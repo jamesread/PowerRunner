@@ -18,6 +18,7 @@ import { nanobotMethods } from '../level/nanobots.js'
 import { destructionMethods } from '../level/destruction.js'
 import { gravityWellMethods } from '../level/gravityWells.js'
 import { gasCloudMethods } from '../level/gasClouds.js'
+import { nebulaMethods } from '../level/nebulae.js'
 import { audioMethods } from '../level/audio.js'
 import { coreMethods } from '../level/core.js'
 import { shipTransitionMethods } from '../level/shipTransition.js'
@@ -65,6 +66,7 @@ Object.assign(
   destructionMethods,
   gravityWellMethods,
   gasCloudMethods,
+  nebulaMethods,
   audioMethods,
   coreMethods,
   shipTransitionMethods

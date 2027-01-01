@@ -59,7 +59,9 @@ export const explosivesMethods = {
     }
     charge.marker.setDepth(9)
     this.placedCharges.push(charge)
-    getAudio(this)?.playSfx(AUDIO_KEYS.EXPLOSIVE_PLACE)
+    getAudio(this)?.playSfx(AUDIO_KEYS.EXPLOSIVE_PLACE, {
+      source: { x: this.player?.x, y: this.player?.y }
+    })
 
     this.releaseGrapple()
   },
@@ -143,7 +145,9 @@ export const explosivesMethods = {
     }
 
     this.removePlacedCharge(charge)
-    getAudio(this)?.playSfx(AUDIO_KEYS.EXPLOSIVE_DETONATE)
+    getAudio(this)?.playSfx(AUDIO_KEYS.EXPLOSIVE_DETONATE, {
+      source: { x: blastX, y: blastY }
+    })
     this.spawnChargeBlastFx(blastX, blastY)
     this.applyChargeBurstDamage(blastX, blastY)
 

@@ -114,7 +114,7 @@ export const nanobotMethods = {
 
   getHullHudLabel () {
     const current = Math.round(window.gameState.playerCurrentHealth)
-    const max = window.gameState.playerMaxHealth
+    const max = Math.round(window.gameState.playerMaxHealth)
     let label = 'Hull Integrity: ' + current + ' / ' + max
     const nanobotLevel = window.gameState.nanobotLevel ?? 0
 

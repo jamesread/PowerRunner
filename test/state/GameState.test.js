@@ -7,6 +7,7 @@ describe('GameState', () => {
     const state = new GameState()
 
     expect(state.level).toBe(1)
+    expect(state.score).toBe(0)
     expect(state.resources.iron).toBe(18)
     expect(state.fuelCurrent).toBe(PLAYER_FUEL_MAX_DEFAULT)
     expect(state.batteryCurrent).toBe(100)

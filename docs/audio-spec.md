@@ -56,7 +56,7 @@ no water sounds, no wind in atmosphere.
 
 | File | Duration | Game event | Prompt |
 |------|----------|------------|--------|
-| `sfx/grapple-fire.mp3` | 0.4 s | Space / X — hook launched | `{global}` Grappling hook launch: sharp pneumatic snap, cable whir leaving spool, metallic clack at end. |
+| `sfx/grappling-fire.mp3` | 0.4 s | Space / X — hook launched | `{global}` Grappling hook launch: sharp pneumatic snap, cable whir leaving spool, metallic clack at end. |
 | `sfx/grapple-attach.mp3` | 0.3 s | Hook locks on asteroid | `{global}` Hook impacts rock and locks: dull metal thunk, small vibration, satisfying latch click. |
 | `sfx/grapple-reel.mp3` | 1–2 s loop | Pulling toward asteroid | `{global}` Cable tension loop while pulling: strained wire creak, low motor whine, tense but quiet. |
 | `sfx/grapple-release.mp3` | 0.2 s | Grapple released | `{global}` Quick cable release: soft recoil snap, hook disengaging from stone. |
@@ -154,7 +154,9 @@ Phaser keys and wiring live in:
 
 - `src/constants/audio.js` — asset manifest (key → path, default volume)
 - `src/audio/AudioManager.js` — music crossfade, SFX, loops
-- `src/audio/loader.js` — BootScene preload
+- `src/load/preload.js` — BootScene preload (audio + future assets)
+- `src/load/assetUrls.js` — cache-friendly versioned URLs
+- `src/ui/loadingScreen.js` — boot progress UI
 - `src/level/audio.js` — per-frame loop mix (thruster, drill, tractor, warnings)
 
 ### Priority order (if generating in batches)

@@ -16,10 +16,19 @@ export const audioMethods = {
 
   startLevelMusic () {
     const audio = getAudio(this)
-    if (audio) {
-      audio.hazardMusicActive = false
-      audio.playMusic(AUDIO_KEYS.MUSIC_MINING_RUN)
+    if (!audio) {
+      return
     }
+
+    audio.hazardMusicActive = false
+    audio.syncLoadedFromGame()
+
+    if (audio.isMiningMusicAudible()) {
+      audio.ensureMusicLooping()
+      return
+    }
+
+    audio.playRandomMiningMusic({ scene: this, fadeMs: 1400 })
   },
 
   stopLevelAudio () {
@@ -30,6 +39,7 @@ export const audioMethods = {
 
     audio.stopAllLoops()
     audio.hazardMusicActive = false
+    audio.clearListenerPosition()
   },
 
   updateLevelAudio (delta) {
@@ -37,6 +47,12 @@ export const audioMethods = {
     if (!audio) {
       return
     }
+
+    if (this.player) {
+      audio.setListenerPosition(this.player.x, this.player.y)
+    }
+
+    audio.ensureMusicLooping()
 
     if (this.isPaused || this.isShipDestroying || this.isShipTransitionActive) {
       return
@@ -56,6 +72,7 @@ export const audioMethods = {
       AUDIO_KEYS.GAS_CLOUD,
       (this.gasCloudInfluence ?? 0) > 0.08
     )
+    audio.updateActiveLoops()
 
     this.updateLevelWarningBeeps(audio, delta)
     this.updateDockApproachAudio(audio)

@@ -1,5 +1,7 @@
 export const AUDIO_KEYS = {
   MUSIC_MINING_RUN: 'musicMiningRun',
+  MUSIC_QUIET_BELT_EXTRACTION: 'musicQuietBeltExtraction',
+  MUSIC_QUIET_BELT_OPERATIONS: 'musicQuietBeltOperations',
   MUSIC_MOTHERSHIP: 'musicMothership',
   MUSIC_HAZARD: 'musicHazard',
 
@@ -57,8 +59,17 @@ export const AUDIO_KEYS = {
 }
 
 /** @type {Record<string, { path: string, volume?: number, loop?: boolean }>} */
+/** In-game mining tracks — one is chosen at random on each undock. */
+export const IN_GAME_MUSIC_KEYS = [
+  AUDIO_KEYS.MUSIC_MINING_RUN,
+  AUDIO_KEYS.MUSIC_QUIET_BELT_EXTRACTION,
+  AUDIO_KEYS.MUSIC_QUIET_BELT_OPERATIONS
+]
+
 export const AUDIO_MANIFEST = {
   [AUDIO_KEYS.MUSIC_MINING_RUN]: { path: 'audio/music/mining-run.mp3', volume: 0.5, loop: true },
+  [AUDIO_KEYS.MUSIC_QUIET_BELT_EXTRACTION]: { path: 'audio/music/quiet-belt-extraction.mp3', volume: 0.5, loop: true },
+  [AUDIO_KEYS.MUSIC_QUIET_BELT_OPERATIONS]: { path: 'audio/music/quiet-belt-operations.mp3', volume: 0.5, loop: true },
   [AUDIO_KEYS.MUSIC_MOTHERSHIP]: { path: 'audio/music/mothership.mp3', volume: 0.48, loop: true },
   [AUDIO_KEYS.MUSIC_HAZARD]: { path: 'audio/music/hazard.mp3', volume: 0.42, loop: true },
 
@@ -66,12 +77,12 @@ export const AUDIO_MANIFEST = {
   [AUDIO_KEYS.THRUSTER_IDLE]: { path: 'audio/sfx/thruster-idle.mp3', volume: 0.18, loop: true },
   [AUDIO_KEYS.SHIP_ROTATE]: { path: 'audio/sfx/ship-rotate.mp3', volume: 0.35 },
 
-  [AUDIO_KEYS.GRAPPLE_FIRE]: { path: 'audio/sfx/grapple-fire.mp3', volume: 0.7 },
+  [AUDIO_KEYS.GRAPPLE_FIRE]: { path: 'audio/sfx/grappling-fire.mp3', volume: 0.7 },
   [AUDIO_KEYS.GRAPPLE_ATTACH]: { path: 'audio/sfx/grapple-attach.mp3', volume: 0.72 },
   [AUDIO_KEYS.GRAPPLE_REEL]: { path: 'audio/sfx/grapple-reel.mp3', volume: 0.4, loop: true },
   [AUDIO_KEYS.GRAPPLE_RELEASE]: { path: 'audio/sfx/grapple-release.mp3', volume: 0.65 },
 
-  [AUDIO_KEYS.DRILL_LOOP]: { path: 'audio/sfx/drill-loop.mp3', volume: 0.42, loop: true },
+  [AUDIO_KEYS.DRILL_LOOP]: { path: 'audio/sfx/drill-loop.mp3', volume: 0.105, loop: true },
   [AUDIO_KEYS.DRILL_PULSE_BURST]: { path: 'audio/sfx/drill-pulse-burst.mp3', volume: 0.75 },
   [AUDIO_KEYS.DRILL_OVERHEAT]: { path: 'audio/sfx/drill-overheat.mp3', volume: 0.8 },
   [AUDIO_KEYS.MINERAL_DEPLETED]: { path: 'audio/sfx/mineral-depleted.mp3', volume: 0.65 },

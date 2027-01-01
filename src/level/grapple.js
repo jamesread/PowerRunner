@@ -69,7 +69,9 @@ export const grappleMethods = {
     }
 
     if (wasAttached || wasPulling) {
-      getAudio(this)?.playSfx(AUDIO_KEYS.GRAPPLE_RELEASE)
+      getAudio(this)?.playSfx(AUDIO_KEYS.GRAPPLE_RELEASE, {
+        source: { x: this.player?.x, y: this.player?.y }
+      })
       getAudio(this)?.stopLoop(AUDIO_KEYS.GRAPPLE_REEL)
     }
 
@@ -127,7 +129,12 @@ export const grappleMethods = {
 
     this.grappleState = 'attached'
     getAudio(this)?.stopLoop(AUDIO_KEYS.GRAPPLE_REEL)
-    getAudio(this)?.playSfx(AUDIO_KEYS.GRAPPLE_ATTACH)
+    getAudio(this)?.playSfx(AUDIO_KEYS.GRAPPLE_ATTACH, {
+      source: {
+        x: this.grappleTarget?.x ?? this.player?.x,
+        y: this.grappleTarget?.y ?? this.player?.y
+      }
+    })
     if (this.player?.body) {
       this.grappleRideBounceX = this.player.body.bounce.x
       this.grappleRideBounceY = this.player.body.bounce.y
@@ -317,7 +324,9 @@ export const grappleMethods = {
 
     this.grappleHook = hook
     this.grappleState = 'flying'
-    getAudio(this)?.playSfx(AUDIO_KEYS.GRAPPLE_FIRE)
+    getAudio(this)?.playSfx(AUDIO_KEYS.GRAPPLE_FIRE, {
+      source: { x: this.player?.x, y: this.player?.y }
+    })
 
     for (const asteroid of this.asteroids) {
       if (asteroid?.active && !isCollectOnlyAsteroid(asteroid)) {

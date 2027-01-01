@@ -66,6 +66,12 @@ import {
   pollDirectionalMenuGamepadAction
 } from '../input/menuNavigation.js'
 import { toggleGameFullscreen, getFullscreenLabel, registerFullscreenRefresh, isFullscreenAvailable } from '../ui/fullscreen.js'
+import {
+  createAudioVolumeMenuControls,
+  layoutAudioVolumeRows,
+  tryAdjustAudioVolume,
+  isVolumeMenuButton
+} from '../ui/audioVolumeMenu.js'
 import { SHIP_UNDOCK_TRANSITION_MS, MOTHERSHIP_APPROACH_X } from '../constants/transitions.js'
 import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
@@ -205,8 +211,10 @@ class MothershipScene extends Phaser.Scene {
 
     this.refreshCargoHud()
 
-    getAudio(this)?.stopAllLoops()
-    getAudio(this)?.playMusic(AUDIO_KEYS.MUSIC_MOTHERSHIP)
+    const audio = getAudio(this)
+    audio?.syncLoadedFromGame()
+    audio?.stopAllLoops()
+    audio?.playMusic(AUDIO_KEYS.MUSIC_MOTHERSHIP, { scene: this, fadeMs: 1400 })
     getAudio(this)?.startLoop(AUDIO_KEYS.MOTHERSHIP_AMBIENT)
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -439,6 +447,7 @@ class MothershipScene extends Phaser.Scene {
     this.optionsBtnFullscreen.text.setText(label)
     this.optionsBtnFullscreen.btn.isEnabled = available
     this.optionsBtnFullscreen.btn.isPurchasable = available
+    this.optionsAudioVolume?.refreshLabels()
   }
 
   createOptionsMenu () {
@@ -469,6 +478,8 @@ class MothershipScene extends Phaser.Scene {
       this.refreshOptionsMenu()
     }, { width: 300 })
 
+    this.optionsAudioVolume = createAudioVolumeMenuControls(this, { depth, width: 300 })
+
     this.optionsBtnClose = createSimpleMenuButton(this, 0, 0, 'Close', () => {
       this.setOptionsMenuOpen(false)
     }, { width: 300 })
@@ -482,13 +493,18 @@ class MothershipScene extends Phaser.Scene {
       item.shadow.setDepth(depth + 1)
     }
 
-    this.optionsMenuButtons = [this.optionsBtnFullscreen.btn, this.optionsBtnClose.btn]
+    this.optionsMenuButtons = [
+      this.optionsBtnFullscreen.btn,
+      ...this.optionsAudioVolume.buttons,
+      this.optionsBtnClose.btn
+    ]
     this.optionsMenuItems = [
       this.optionsOverlay,
       this.optionsTitle,
       this.optionsBtnFullscreen.shadow,
       this.optionsBtnFullscreen.btn,
       this.optionsBtnFullscreen.text,
+      ...this.optionsAudioVolume.menuItems,
       this.optionsBtnClose.shadow,
       this.optionsBtnClose.btn,
       this.optionsBtnClose.text
@@ -498,6 +514,10 @@ class MothershipScene extends Phaser.Scene {
       esc: Phaser.Input.Keyboard.KeyCodes.ESC,
       up: Phaser.Input.Keyboard.KeyCodes.UP,
       down: Phaser.Input.Keyboard.KeyCodes.DOWN,
+      left: Phaser.Input.Keyboard.KeyCodes.LEFT,
+      right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+      a: Phaser.Input.Keyboard.KeyCodes.A,
+      d: Phaser.Input.Keyboard.KeyCodes.D,
       action: Phaser.Input.Keyboard.KeyCodes.ENTER,
       space: Phaser.Input.Keyboard.KeyCodes.SPACE
     })
@@ -519,13 +539,14 @@ class MothershipScene extends Phaser.Scene {
 
     this.optionsOverlay.setPosition(cx, cy)
     this.optionsOverlay.setSize(width, height)
-    this.optionsTitle.setPosition(cx, cy - 92)
-    this.optionsBtnFullscreen.btn.setPosition(cx, cy - 8)
-    this.optionsBtnFullscreen.text.setPosition(cx, cy - 8)
-    this.optionsBtnFullscreen.shadow.setPosition(cx + 2, cy - 5)
-    this.optionsBtnClose.btn.setPosition(cx, cy + 52)
-    this.optionsBtnClose.text.setPosition(cx, cy + 52)
-    this.optionsBtnClose.shadow.setPosition(cx + 2, cy + 55)
+    this.optionsTitle.setPosition(cx, cy - 128)
+    this.optionsBtnFullscreen.btn.setPosition(cx, cy - 64)
+    this.optionsBtnFullscreen.text.setPosition(cx, cy - 64)
+    this.optionsBtnFullscreen.shadow.setPosition(cx + 2, cy - 61)
+    layoutAudioVolumeRows(this.optionsAudioVolume.rows, cx, cy - 8, 52)
+    this.optionsBtnClose.btn.setPosition(cx, cy + 96)
+    this.optionsBtnClose.text.setPosition(cx, cy + 96)
+    this.optionsBtnClose.shadow.setPosition(cx + 2, cy + 99)
   }
 
   setOptionsMenuOpen (open) {
@@ -575,6 +596,10 @@ class MothershipScene extends Phaser.Scene {
   activateOptionsSelection () {
     const selectedBtn = this.optionsMenuButtons[this.selectedOptionsButtonIndex]
 
+    if (isVolumeMenuButton(selectedBtn)) {
+      return
+    }
+
     if (selectedBtn === this.optionsBtnFullscreen.btn) {
       if (isFullscreenAvailable(this)) {
         toggleGameFullscreen(this)
@@ -598,6 +623,20 @@ class MothershipScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.down)) {
       this.moveOptionsSelectionDirection('down')
     }
+    if (Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.left) || Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.a)) {
+      const selectedBtn = this.optionsMenuButtons[this.selectedOptionsButtonIndex]
+      if (tryAdjustAudioVolume(this, selectedBtn, 'left')) {
+        this.optionsAudioVolume?.refreshLabels()
+        return
+      }
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.right) || Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.d)) {
+      const selectedBtn = this.optionsMenuButtons[this.selectedOptionsButtonIndex]
+      if (tryAdjustAudioVolume(this, selectedBtn, 'right')) {
+        this.optionsAudioVolume?.refreshLabels()
+        return
+      }
+    }
     if (Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.action) || Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.space)) {
       this.activateOptionsSelection()
     }
@@ -608,6 +647,16 @@ class MothershipScene extends Phaser.Scene {
     }
 
     pollDirectionalMenuGamepad(delta, pad, this.optionsGamepadNavState, (direction) => {
+      const selectedBtn = this.optionsMenuButtons[this.selectedOptionsButtonIndex]
+      if (tryAdjustAudioVolume(this, selectedBtn, direction)) {
+        this.optionsAudioVolume?.refreshLabels()
+        return
+      }
+
+      if (direction === 'left' || direction === 'right') {
+        return
+      }
+
       this.moveOptionsSelectionDirection(direction)
     })
 
@@ -1258,7 +1307,6 @@ class MothershipScene extends Phaser.Scene {
 
   flyShipOutAndStartLevel () {
     this.isLaunching = true
-    getAudio(this)?.playSfx(AUDIO_KEYS.UNDOCK_LAUNCH)
     getAudio(this)?.stopLoop(AUDIO_KEYS.MOTHERSHIP_AMBIENT)
     this.stopCargoUnloadAnimation()
     this.btnNextLevel.disableInteractive()
@@ -1291,6 +1339,9 @@ class MothershipScene extends Phaser.Scene {
       y: (this.sys.game.canvas.height / 2) - 35,
       duration: SHIP_UNDOCK_TRANSITION_MS,
       ease: 'Sine.InOut',
+      onStart: () => {
+        getAudio(this)?.playSfx(AUDIO_KEYS.UNDOCK_LAUNCH)
+      },
       onComplete: () => {
         finishUndock()
       }
@@ -1578,6 +1629,7 @@ class MothershipScene extends Phaser.Scene {
           }
           item.onBuy()
           awardPurchaseScore(cost)
+          getAudio(this)?.playSfx(AUDIO_KEYS.SCORE_TICK)
           getAudio(this)?.playSfx(AUDIO_KEYS.UI_CONFIRM)
         } else {
           getAudio(this)?.playSfx(AUDIO_KEYS.UI_LOCKED)
@@ -1777,6 +1829,7 @@ class MothershipScene extends Phaser.Scene {
     this.refreshLevelHud()
     this.refreshCargoHud()
     this.renderShipBooster()
+    getAudio(this)?.ensureMusicLooping()
   }
 }
 

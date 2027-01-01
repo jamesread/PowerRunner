@@ -34,7 +34,8 @@ export const playerMethods = {
     this.asteroidHitCooldownMs = 450
     this.triggerShipDamageFeedback()
     getAudio(this)?.playSfx(
-      asteroid.isHazard ? AUDIO_KEYS.HAZARD_ASTEROID_HIT : AUDIO_KEYS.HULL_IMPACT
+      asteroid.isHazard ? AUDIO_KEYS.HAZARD_ASTEROID_HIT : AUDIO_KEYS.HULL_IMPACT,
+      { source: { x: this.player?.x, y: this.player?.y } }
     )
 
     let impactDamage = asteroid.collisionDamage ?? 10
@@ -197,7 +198,9 @@ export const playerMethods = {
     fragment.body.enable = false
     this.collectorGrabPulseMs = 220
     this.lastPincerOpen = null
-    getAudio(this)?.playSfx(AUDIO_KEYS.FRAGMENT_COLLECT)
+    getAudio(this)?.playSfx(AUDIO_KEYS.FRAGMENT_COLLECT, {
+      source: { x: fragment.x, y: fragment.y }
+    })
 
     this.tweens.add({
       targets: fragment,

@@ -138,6 +138,7 @@ export const coreMethods = {
     this.updatePlayerMovement(delta, pad)
     this.updateGravityWells(delta)
     this.updateGasClouds(delta)
+    this.updateNebulae(delta)
     this.updateFuelState(delta)
     this.updateGrapple(delta)
     this.updateDrilling(delta)
@@ -203,7 +204,10 @@ export const coreMethods = {
     syncHudTextBox(this.txtCharges)
     if (this.txtDrill) {
       const drillLabel = this.getDrillHudLabel()
-      this.txtDrill.setText(drillLabel || 'Drill')
+      if (drillLabel) {
+        this.txtDrill.setText(drillLabel)
+        syncHudTextBox(this.txtDrill)
+      }
     }
     this.txtHp.setText(this.getHullHudLabel())
     syncHudTextBox(this.txtHp)

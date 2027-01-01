@@ -74,7 +74,20 @@ export const scannerMethods = {
 
   resetScannerCharge () {
     this.scannerHoldMs = 0
-    this.updateScannerChargeHud(false)
+    this.refreshScannerHudVisibility()
+  },
+
+  refreshScannerHudVisibility () {
+    const scannerLevel = window.gameState.scannerLevel ?? 0
+    const showIdleBar = scannerLevel > 0 &&
+      !this.isReturningToMothership &&
+      !this.scanPulseActive
+
+    this.updateScannerChargeHud(showIdleBar)
+
+    if (showIdleBar) {
+      this.updateScannerHudLayout()
+    }
   },
 
   resetScannerState () {
@@ -116,7 +129,9 @@ export const scannerMethods = {
     this.scannedAsteroids = []
     getAudio(this)?.stopLoop(AUDIO_KEYS.SCANNER_CHARGE)
     this._audioScannerCharging = false
-    getAudio(this)?.playSfx(AUDIO_KEYS.SCANNER_PULSE)
+    getAudio(this)?.playSfx(AUDIO_KEYS.SCANNER_PULSE, {
+      source: { x: this.player?.x, y: this.player?.y }
+    })
 
     for (const asteroid of this.asteroids) {
       if (asteroid) {
@@ -244,7 +259,8 @@ export const scannerMethods = {
 
     const scannerLevel = window.gameState.scannerLevel ?? 0
     if (scannerLevel <= 0 || !this.player || this.isReturningToMothership) {
-      this.resetScannerCharge()
+      this.scannerHoldMs = 0
+      this.updateScannerChargeHud(false)
       return
     }
 
@@ -257,6 +273,7 @@ export const scannerMethods = {
     if (this.keyQ?.isDown || isGamepadScannerHeld(pad)) {
       this.scannerHoldMs += delta
       this.updateScannerChargeHud(true)
+      this.updateScannerHudLayout()
 
       if (this.scannerHoldMs >= SCANNER_HOLD_MS) {
         this.beginScanPulse(scannerLevel)
@@ -265,6 +282,7 @@ export const scannerMethods = {
       return
     }
 
-    this.resetScannerCharge()
+    this.scannerHoldMs = 0
+    this.refreshScannerHudVisibility()
   }
 }

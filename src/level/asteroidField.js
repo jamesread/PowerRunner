@@ -388,7 +388,7 @@ export const asteroidFieldMethods = {
       : {}
 
     this.removeAsteroidFromField(asteroid)
-    getAudio(this)?.playSfx(AUDIO_KEYS.ASTEROID_FRACTURE)
+    getAudio(this)?.playSfx(AUDIO_KEYS.ASTEROID_FRACTURE, { source: { x, y } })
     asteroid.destroy()
 
     if (radius > LARGE_RADIUS + 8) {
@@ -537,7 +537,9 @@ export const asteroidFieldMethods = {
 
     asteroid.isIdentified = true
     asteroid.isScanned = true
-    getAudio(this)?.playSfx(AUDIO_KEYS.ASTEROID_IDENTIFIED)
+    getAudio(this)?.playSfx(AUDIO_KEYS.ASTEROID_IDENTIFIED, {
+      source: { x: asteroid.x, y: asteroid.y }
+    })
     asteroid.asteroidColors = asteroid.resourceColors ??
       (asteroid.isHazard
         ? { base: 0xb63a2f, edge: 0x4b0f0f, crater: 0xe06a3d }

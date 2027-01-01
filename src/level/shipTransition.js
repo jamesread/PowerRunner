@@ -95,6 +95,8 @@ export const shipTransitionMethods = {
       this.txtLevel?.hudBox,
       this.txtCharges,
       this.txtCharges?.hudBox,
+      this.txtDrill,
+      this.txtDrill?.hudBox,
       this.dockNavArrow,
       this.dockNavDistanceBg,
       this.dockNavDistanceText,
@@ -118,6 +120,8 @@ export const shipTransitionMethods = {
       this.player.setAlpha(1)
     }
     this.setLevelHudAlpha(1)
+    this.refreshScannerHudVisibility?.()
+    this.startLevelMusic?.()
   },
 
   beginUndockTransition (data) {
