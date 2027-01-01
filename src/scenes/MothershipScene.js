@@ -12,6 +12,7 @@ import {
   ShopItemGrappleWinch,
   ShopItemDrillSpeed,
   ShopItemDrillYield,
+  ShopItemPulseLaser,
   ShopItemCargoHold,
   ShopItemRepair,
   ShopItemExplosiveCharge,
@@ -22,9 +23,11 @@ import {
   findInitialMenuSelectionIndex,
   findMenuSelectionInDirection,
   isMenuButtonNavigable,
-  isMenuButtonPurchasable
+  isMenuButtonPurchasable,
+  createSimpleMenuButton
 } from '../shop/menu.js'
 import { canAffordCost, spendCost, getCargoTotal, hasCargoRemaining, getResourceAmount } from '../state/economy.js'
+import { awardPurchaseScore, getLevelScoreHudLabel } from '../utils/score.js'
 import {
   startCargoUnloadAnimation,
   updateCargoUnloadAnimation,
@@ -32,12 +35,28 @@ import {
   isCargoUnloadActive,
   getCargoUnloadProgress
 } from '../ui/cargoUnload.js'
-import { TECH_TREE_EDGES } from '../constants/techTree.js'
+import { TECH_TREE_EDGES, TECH_TREE_CATEGORIES, getTechTreeCategoryLabelPosition, getTechTreeCategoryDividerSegments, getTechTreeRightEdge, TECH_TREE_CATEGORY_DIVIDER_COLOR, TECH_TREE_CATEGORY_DIVIDER_ALPHA, TECH_TREE_CATEGORY_DIVIDER_WIDTH, TECH_TREE_SHOP_BUTTON_WIDTH, TECH_TREE_SHOP_BUTTON_HEIGHT } from '../constants/techTree.js'
 import { RESOURCE_TYPES } from '../constants/resources.js'
 import { createParallaxStarfield, renderParallaxStarfield } from '../render/starfield.js'
 import { createResourceHudBoxes, updateResourceHudBoxes, setResourceHudCostHighlight, createResourceIcon } from '../ui/resourceHud.js'
-import { createHudText, syncHudTextBox, placeHudBox, getHudBoxNaturalWidth, applyHullIntegrityHudStyle } from '../ui/hud.js'
-import { HUD_MARGIN, HUD_COLUMN_GAP, HUD_RIGHT_COLUMN_MIN_WIDTH } from '../constants/theme.js'
+import { HUD_MARGIN, HUD_ROW_GAP, HUD_COLUMN_GAP, HUD_RIGHT_COLUMN_MIN_WIDTH, SPACE_BG_COLOR } from '../constants/theme.js'
+import {
+  createHudText,
+  syncHudTextBox,
+  placeHudBox,
+  getHudBoxNaturalWidth,
+  getHudBoxBottom,
+  layoutHudTextRight,
+  formatHullHudLabel,
+  formatFuelHudLabel,
+  formatBatteryHudLabel,
+  applyHullIntegrityHudStyle,
+  applyFuelHudStyle,
+  applyBatteryHudStyle,
+  applyCargoHudStyle
+} from '../ui/hud.js'
+import { PLAYER_FUEL_MAX_DEFAULT } from '../constants/player.js'
+
 import { buildScreenMothershipLayout, drawMothershipHull } from '../render/mothership.js'
 import { drawPlayerShipIcon } from '../render/player.js'
 import { getActiveGamepad } from '../input/gamepad.js'
@@ -46,7 +65,18 @@ import {
   pollDirectionalMenuGamepadAction
 } from '../input/menuNavigation.js'
 import { toggleGameFullscreen, getFullscreenLabel, registerFullscreenRefresh, isFullscreenAvailable } from '../ui/fullscreen.js'
+import {
+  createAudioVolumeMenuControls,
+  layoutAudioVolumeRows,
+  tryAdjustAudioVolume,
+  isVolumeMenuButton
+} from '../ui/audioVolumeMenu.js'
 import { SHIP_UNDOCK_TRANSITION_MS, MOTHERSHIP_APPROACH_X } from '../constants/transitions.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
+
+// Resource labels carry 4px of vertical padding inside their boxes.
+const RESOURCE_HUD_PADDING_Y = 4
 
 class MothershipScene extends Phaser.Scene {
   constructor () {
@@ -67,6 +97,7 @@ class MothershipScene extends Phaser.Scene {
     this.constructShopItem(new ShopItemGrappleWinch())
     this.constructShopItem(new ShopItemDrillSpeed())
     this.constructShopItem(new ShopItemDrillYield())
+    this.constructShopItem(new ShopItemPulseLaser())
     this.constructShopItem(new ShopItemCargoHold())
     this.constructShopItem(new ShopItemRepair())
     this.constructShopItem(new ShopItemExplosiveCharge())
@@ -113,19 +144,33 @@ class MothershipScene extends Phaser.Scene {
     const textStyle = { color: '#000000', fontSize: 16, fontFamily: 'sans-serif' }
     const titleStyle = { color: '#000000', fontSize: 30, fontFamily: 'sans-serif' }
 
-    this.resourceHudBoxes = createResourceHudBoxes(this, HUD_MARGIN, HUD_MARGIN + 4, { gap: HUD_COLUMN_GAP, style: textStyle })
-    this.txtLevel = createHudText(this, 280, 10, 'Level: 1', textStyle, { minWidth: 92 })
+    this.resourceHudBoxes = createResourceHudBoxes(this, HUD_MARGIN, HUD_MARGIN + RESOURCE_HUD_PADDING_Y, { gap: HUD_COLUMN_GAP, style: textStyle })
+    this.txtLevel = createHudText(this, 280, 10, 'Level: 1', textStyle, { minWidth: 190 })
     this.txtHp = createHudText(this, 418, 10, 'hull', textStyle, { minWidth: 160 })
+    this.txtFuel = createHudText(this, 0, 10, 'fuel', textStyle, { minWidth: 160 })
+    this.txtBattery = createHudText(this, 0, 10, 'battery', textStyle, { minWidth: 160 })
     this.txtCargo = createHudText(this, 120, 44, 'cargo', textStyle, { minWidth: 150 })
     this.txtCargo.setDepth(6)
     this.txtCargo.hudBox.setDepth(5)
     this.cargoUnloadState = null
     this.cargoUnloadPending = hasCargoRemaining()
 
-    this.txtMothershipTitle = createHudText(this, 30, 106, 'Tech Tree', titleStyle, { minWidth: 210, paddingX: 10, paddingY: 6 })
+    this.txtMothershipTitle = createHudText(this, 30, 70, 'Tech Tree', titleStyle, { minWidth: 210, paddingX: 10, paddingY: 6 })
 
     this.techTreeLinks = this.add.graphics()
     this.techTreeLinks.setDepth(0)
+
+    this.techTreeCategoryLabels = TECH_TREE_CATEGORIES.map((category) => {
+      const label = this.add.text(0, 0, category.label, {
+        fontFamily: 'sans-serif',
+        fontSize: 16,
+        fontStyle: 'bold',
+        color: '#dee3e7'
+      })
+      label.setOrigin(0, 0)
+      label.setDepth(2)
+      return { category, label }
+    })
 
     this.btnNextLevel = this.createGuiButton('Undock', () => { this.onBtnNextLevelClicked() }, {
       region: 'br',
@@ -135,20 +180,20 @@ class MothershipScene extends Phaser.Scene {
       launchHover: true
     })
 
-    this.btnFullscreen = this.createGuiButton('Fullscreen', () => {
-      toggleGameFullscreen(this)
-      this.refreshFullscreenButton()
+    this.btnOptions = this.createGuiButton('Options', () => {
+      this.setOptionsMenuOpen(true)
     }, {
       region: 'bl',
       width: 220,
-      subtitle: getFullscreenLabel(this),
+      subtitle: 'Settings',
       activateOnPointerUp: true
     })
 
+    this.createOptionsMenu()
     this.createShopButtons()
     this.registerMothershipResizeHandler()
     this.setupMenuKeyboardControls()
-    registerFullscreenRefresh(this, this.refreshFullscreenButton)
+    registerFullscreenRefresh(this, this.refreshOptionsMenu)
     setResourceHudCostHighlight(this.resourceHudBoxes, null)
     this.layoutMothershipHud()
     this.refreshLevelHud()
@@ -167,6 +212,16 @@ class MothershipScene extends Phaser.Scene {
     }
 
     this.refreshCargoHud()
+
+    const audio = getAudio(this)
+    audio?.syncLoadedFromGame()
+    audio?.stopAllLoops()
+    audio?.playMusic(AUDIO_KEYS.MUSIC_MOTHERSHIP, { scene: this, fadeMs: 1400 })
+    getAudio(this)?.startLoop(AUDIO_KEYS.MOTHERSHIP_AMBIENT)
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      getAudio(this)?.stopLoop(AUDIO_KEYS.MOTHERSHIP_AMBIENT)
+    })
 
     if (this.techTreeLinks) {
       this.techTreeLinks.setAlpha(1)
@@ -188,6 +243,7 @@ class MothershipScene extends Phaser.Scene {
     this.createStarbase()
     this.layoutMothershipHud()
     this.layoutShopTree()
+    this.layoutOptionsMenu()
     if (!this.isLaunching && this.ship) {
       this.ship.setPosition(this.shipDockX, this.shipDockY)
     }
@@ -199,8 +255,8 @@ class MothershipScene extends Phaser.Scene {
     const width = this.scale.width || this.sys.game.canvas.width
     const height = this.scale.height || this.sys.game.canvas.height
 
-    this.layoutHullHud()
-
+    this.layoutResourceHud()
+    this.refreshShipReadoutHud()
     this.layoutLevelHud()
     this.layoutCargoHud()
 
@@ -211,21 +267,49 @@ class MothershipScene extends Phaser.Scene {
       this.setButtonPosition(this.btnNextLevel, x, y)
     }
 
-    if (this.btnFullscreen) {
-      const x = HUD_MARGIN + (this.btnFullscreen.width / 2)
-      const y = height - HUD_MARGIN - (this.btnFullscreen.height / 2)
-      this.setButtonPosition(this.btnFullscreen, x, y)
+    if (this.btnOptions) {
+      const x = HUD_MARGIN + (this.btnOptions.width / 2)
+      const y = height - HUD_MARGIN - (this.btnOptions.height / 2)
+      this.setButtonPosition(this.btnOptions, x, y)
     }
+
+    this.layoutTechTreeTitle()
+    this.layoutOptionsMenu()
   }
 
-  layoutHullHud () {
-    if (!this.txtHp) {
+  layoutTechTreeTitle () {
+    if (!this.txtMothershipTitle) {
       return
     }
 
+    layoutHudTextRight(this.txtMothershipTitle, getTechTreeRightEdge(), 70)
+  }
+
+  // Left column: hull, fuel, battery, one width, flush with the left edge.
+  layoutShipReadoutHud () {
+    const column = [this.txtHp, this.txtFuel, this.txtBattery].filter(Boolean)
+
+    if (!column.length) {
+      return
+    }
+
+    const columnWidth = Math.max(HUD_RIGHT_COLUMN_MIN_WIDTH, ...column.map(getHudBoxNaturalWidth))
+    let rowTop = HUD_MARGIN
+
+    for (const label of column) {
+      placeHudBox(label, HUD_MARGIN, rowTop, columnWidth)
+      rowTop = getHudBoxBottom(label) + HUD_ROW_GAP
+    }
+  }
+
+  // Top right: resources, flush with the right edge.
+  layoutResourceHud () {
     const width = this.scale.width || this.sys.game.canvas.width
-    const hpWidth = Math.max(HUD_RIGHT_COLUMN_MIN_WIDTH, getHudBoxNaturalWidth(this.txtHp))
-    placeHudBox(this.txtHp, width - HUD_MARGIN - hpWidth, HUD_MARGIN, hpWidth)
+
+    updateResourceHudBoxes(this.resourceHudBoxes, undefined, undefined, {
+      rightX: width - HUD_MARGIN,
+      y: HUD_MARGIN + RESOURCE_HUD_PADDING_Y
+    })
   }
 
   layoutCargoHud () {
@@ -242,21 +326,48 @@ class MothershipScene extends Phaser.Scene {
     syncHudTextBox(this.txtCargo)
   }
 
-  layoutLevelHud () {
-    if (!this.txtLevel || !this.resourceHudBoxes?.items) {
-      return
-    }
+  getShipReadoutEndX () {
+    let maxRight = HUD_MARGIN
 
-    let xOffset = this.resourceHudBoxes.x
-
-    for (const resourceKey of RESOURCE_TYPES) {
-      const hudItem = this.resourceHudBoxes.items[resourceKey]
-      if (hudItem?.label?.hudBox) {
-        xOffset = hudItem.label.hudBox.x + hudItem.label.hudBox.width + this.resourceHudBoxes.gap
+    for (const label of [this.txtHp, this.txtFuel, this.txtBattery]) {
+      if (label?.hudBox) {
+        maxRight = Math.max(maxRight, label.hudBox.x + label.hudBox.width)
       }
     }
 
-    placeHudBox(this.txtLevel, xOffset, HUD_MARGIN)
+    return maxRight
+  }
+
+  layoutLevelHud () {
+    if (!this.txtLevel) {
+      return
+    }
+
+    const width = this.scale.width || this.sys.game.canvas.width
+    syncHudTextBox(this.txtLevel)
+    placeHudBox(this.txtLevel, Math.round((width - this.txtLevel.hudBox.width) / 2), HUD_MARGIN)
+  }
+
+  refreshShipReadoutHud () {
+    const gs = window.gameState
+
+    this.txtHp.setText(formatHullHudLabel(gs.playerCurrentHealth, gs.playerMaxHealth))
+    syncHudTextBox(this.txtHp)
+    applyHullIntegrityHudStyle(this, this.txtHp, gs.playerCurrentHealth, gs.playerMaxHealth)
+
+    if (this.txtFuel) {
+      this.txtFuel.setText(formatFuelHudLabel(gs.fuelCurrent, gs.fuelMax ?? PLAYER_FUEL_MAX_DEFAULT))
+      syncHudTextBox(this.txtFuel)
+      applyFuelHudStyle(this, this.txtFuel, gs.fuelCurrent ?? 0, gs.fuelMax ?? PLAYER_FUEL_MAX_DEFAULT)
+    }
+
+    if (this.txtBattery) {
+      this.txtBattery.setText(formatBatteryHudLabel(gs.batteryCurrent, gs.batteryMax))
+      syncHudTextBox(this.txtBattery)
+      applyBatteryHudStyle(this, this.txtBattery, gs.batteryCurrent ?? 0, gs.batteryMax ?? 100)
+    }
+
+    this.layoutShipReadoutHud()
   }
 
   refreshLevelHud () {
@@ -264,7 +375,8 @@ class MothershipScene extends Phaser.Scene {
       return
     }
 
-    this.txtLevel.setText('Level: ' + window.gameState.level)
+    this.txtLevel.setText(getLevelScoreHudLabel(window.gameState.level))
+    this.refreshShipReadoutHud()
     this.layoutLevelHud()
   }
 
@@ -296,6 +408,7 @@ class MothershipScene extends Phaser.Scene {
     }
 
     syncHudTextBox(this.txtCargo)
+    applyCargoHudStyle(this, this.txtCargo, cargoTotal, maxUnits)
     this.layoutCargoHud()
   }
 
@@ -308,6 +421,7 @@ class MothershipScene extends Phaser.Scene {
 
     this.stopCargoUnloadAnimation()
     this.cargoUnloadPending = false
+    getAudio(this)?.playSfx(AUDIO_KEYS.CARGO_UNLOAD)
     this.cargoUnloadState = startCargoUnloadAnimation(this, {
       resourceHudBoxes: this.resourceHudBoxes,
       onCargoHudUpdate: () => {
@@ -337,21 +451,239 @@ class MothershipScene extends Phaser.Scene {
     this.refreshShopButtons()
   }
 
-  refreshFullscreenButton () {
-    if (!this.btnFullscreen) {
+  refreshOptionsMenu () {
+    if (!this.optionsBtnFullscreen) {
       return
     }
 
-    const isEnabled = isFullscreenAvailable(this)
-    this.btnFullscreen.isEnabled = isEnabled
-    this.btnFullscreen.isPurchasable = isEnabled
+    const available = isFullscreenAvailable(this)
+    const label = available
+      ? 'Fullscreen: ' + getFullscreenLabel(this)
+      : 'Fullscreen: Unavailable'
 
-    if (this.btnFullscreen.subtitleLabel) {
-      this.btnFullscreen.subtitleLabel.setText(getFullscreenLabel(this))
+    this.optionsBtnFullscreen.text.setText(label)
+    this.optionsBtnFullscreen.btn.isEnabled = available
+    this.optionsBtnFullscreen.btn.isPurchasable = available
+    this.optionsAudioVolume?.refreshLabels()
+  }
+
+  createOptionsMenu () {
+    this.isOptionsMenuOpen = false
+    this.selectedOptionsButtonIndex = 0
+    this.optionsGamepadNavState = { holdMs: 0, lastDirection: null, actionWasDown: false }
+
+    const depth = 850
+    this.optionsOverlay = this.add.rectangle(0, 0, 10, 10, SPACE_BG_COLOR, 0.74)
+    this.optionsOverlay.setScrollFactor(0)
+    this.optionsOverlay.setDepth(depth)
+
+    this.optionsTitle = this.add.text(0, 0, 'OPTIONS', {
+      fontFamily: 'sans-serif',
+      fontSize: 34,
+      color: '#dee3e7'
+    })
+    this.optionsTitle.setOrigin(0.5)
+    this.optionsTitle.setScrollFactor(0)
+    this.optionsTitle.setDepth(depth + 1)
+
+    this.optionsBtnFullscreen = createSimpleMenuButton(this, 0, 0, 'Fullscreen: Off', () => {
+      if (!isFullscreenAvailable(this)) {
+        return
+      }
+
+      toggleGameFullscreen(this)
+      this.refreshOptionsMenu()
+    }, { width: 300 })
+
+    this.optionsAudioVolume = createAudioVolumeMenuControls(this, { depth, width: 300 })
+
+    this.optionsBtnClose = createSimpleMenuButton(this, 0, 0, 'Close', () => {
+      this.setOptionsMenuOpen(false)
+    }, { width: 300 })
+
+    for (const item of [this.optionsBtnFullscreen, this.optionsBtnClose]) {
+      item.btn.setScrollFactor(0)
+      item.text.setScrollFactor(0)
+      item.shadow.setScrollFactor(0)
+      item.btn.setDepth(depth + 2)
+      item.text.setDepth(depth + 3)
+      item.shadow.setDepth(depth + 1)
     }
 
-    this.btnFullscreen.updateColors(this.applyColorsFromProps({ style: 'upgrade', isEnabled }))
+    this.optionsMenuButtons = [
+      this.optionsBtnFullscreen.btn,
+      ...this.optionsAudioVolume.buttons,
+      this.optionsBtnClose.btn
+    ]
+    this.optionsMenuItems = [
+      this.optionsOverlay,
+      this.optionsTitle,
+      this.optionsBtnFullscreen.shadow,
+      this.optionsBtnFullscreen.btn,
+      this.optionsBtnFullscreen.text,
+      ...this.optionsAudioVolume.menuItems,
+      this.optionsBtnClose.shadow,
+      this.optionsBtnClose.btn,
+      this.optionsBtnClose.text
+    ]
+
+    this.optionsMenuKeys = this.input.keyboard.addKeys({
+      esc: Phaser.Input.Keyboard.KeyCodes.ESC,
+      up: Phaser.Input.Keyboard.KeyCodes.UP,
+      down: Phaser.Input.Keyboard.KeyCodes.DOWN,
+      left: Phaser.Input.Keyboard.KeyCodes.LEFT,
+      right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+      a: Phaser.Input.Keyboard.KeyCodes.A,
+      d: Phaser.Input.Keyboard.KeyCodes.D,
+      action: Phaser.Input.Keyboard.KeyCodes.ENTER,
+      space: Phaser.Input.Keyboard.KeyCodes.SPACE
+    })
+
+    this.setOptionsMenuOpen(false)
+    this.layoutOptionsMenu()
+    this.applyOptionsButtonSelection(this.optionsMenuButtons[this.selectedOptionsButtonIndex], true)
+  }
+
+  layoutOptionsMenu () {
+    if (!this.optionsOverlay) {
+      return
+    }
+
+    const width = this.scale.width || this.sys.game.canvas.width
+    const height = this.scale.height || this.sys.game.canvas.height
+    const cx = width / 2
+    const cy = height / 2
+
+    this.optionsOverlay.setPosition(cx, cy)
+    this.optionsOverlay.setSize(width, height)
+    this.optionsTitle.setPosition(cx, cy - 128)
+    this.optionsBtnFullscreen.btn.setPosition(cx, cy - 64)
+    this.optionsBtnFullscreen.text.setPosition(cx, cy - 64)
+    this.optionsBtnFullscreen.shadow.setPosition(cx + 2, cy - 61)
+    layoutAudioVolumeRows(this.optionsAudioVolume.rows, cx, cy - 8, 52)
+    this.optionsBtnClose.btn.setPosition(cx, cy + 96)
+    this.optionsBtnClose.text.setPosition(cx, cy + 96)
+    this.optionsBtnClose.shadow.setPosition(cx + 2, cy + 99)
+  }
+
+  setOptionsMenuOpen (open) {
+    this.isOptionsMenuOpen = open
+
+    for (const item of this.optionsMenuItems ?? []) {
+      item.setVisible(open)
+    }
+
+    if (open) {
+      this.refreshOptionsMenu()
+      this.selectedOptionsButtonIndex = 0
+      this.applyOptionsButtonSelection(this.optionsMenuButtons[this.selectedOptionsButtonIndex], true)
+      return
+    }
+
     this.ensureMenuSelectionValid()
+  }
+
+  applyOptionsButtonSelection (btn, selected) {
+    if (selected) {
+      btn.setStrokeStyle(3, 0xd6ecff, 1)
+      btn.setFillStyle(0x3f7b49)
+      return
+    }
+
+    btn.setStrokeStyle(2, 0x3f7b49, 0.9)
+    btn.setFillStyle(0x2b5e35)
+  }
+
+  moveOptionsSelectionDirection (direction) {
+    const nextIndex = findMenuSelectionInDirection(
+      this.optionsMenuButtons,
+      this.selectedOptionsButtonIndex,
+      direction
+    )
+
+    if (nextIndex < 0 || nextIndex === this.selectedOptionsButtonIndex) {
+      return
+    }
+
+    this.applyOptionsButtonSelection(this.optionsMenuButtons[this.selectedOptionsButtonIndex], false)
+    this.selectedOptionsButtonIndex = nextIndex
+    this.applyOptionsButtonSelection(this.optionsMenuButtons[this.selectedOptionsButtonIndex], true)
+  }
+
+  activateOptionsSelection () {
+    const selectedBtn = this.optionsMenuButtons[this.selectedOptionsButtonIndex]
+
+    if (isVolumeMenuButton(selectedBtn)) {
+      return
+    }
+
+    if (selectedBtn === this.optionsBtnFullscreen.btn) {
+      if (isFullscreenAvailable(this)) {
+        toggleGameFullscreen(this)
+        this.refreshOptionsMenu()
+      }
+      return
+    }
+
+    this.setOptionsMenuOpen(false)
+  }
+
+  updateOptionsMenu (delta) {
+    if (Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.esc)) {
+      this.setOptionsMenuOpen(false)
+      return
+    }
+
+    if (Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.up)) {
+      this.moveOptionsSelectionDirection('up')
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.down)) {
+      this.moveOptionsSelectionDirection('down')
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.left) || Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.a)) {
+      const selectedBtn = this.optionsMenuButtons[this.selectedOptionsButtonIndex]
+      if (tryAdjustAudioVolume(this, selectedBtn, 'left')) {
+        this.optionsAudioVolume?.refreshLabels()
+        return
+      }
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.right) || Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.d)) {
+      const selectedBtn = this.optionsMenuButtons[this.selectedOptionsButtonIndex]
+      if (tryAdjustAudioVolume(this, selectedBtn, 'right')) {
+        this.optionsAudioVolume?.refreshLabels()
+        return
+      }
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.action) || Phaser.Input.Keyboard.JustDown(this.optionsMenuKeys.space)) {
+      this.activateOptionsSelection()
+    }
+
+    const pad = getActiveGamepad(this)
+    if (!pad) {
+      return
+    }
+
+    pollDirectionalMenuGamepad(delta, pad, this.optionsGamepadNavState, (direction) => {
+      const selectedBtn = this.optionsMenuButtons[this.selectedOptionsButtonIndex]
+      if (tryAdjustAudioVolume(this, selectedBtn, direction)) {
+        this.optionsAudioVolume?.refreshLabels()
+        return
+      }
+
+      if (direction === 'left' || direction === 'right') {
+        return
+      }
+
+      this.moveOptionsSelectionDirection(direction)
+    })
+
+    pollDirectionalMenuGamepadAction(pad, this.optionsGamepadNavState, () => {
+      this.activateOptionsSelection()
+    })
+  }
+
+  refreshFullscreenButton () {
+    this.refreshOptionsMenu()
   }
 
   setButtonPosition (btn, x, y, options = {}) {
@@ -452,7 +784,7 @@ class MothershipScene extends Phaser.Scene {
   }
 
   setupMenuKeyboardControls () {
-    this.menuButtons = this.shopItems.map((item) => item.button).concat([this.btnFullscreen, this.btnNextLevel])
+    this.menuButtons = this.shopItems.map((item) => item.button).concat([this.btnOptions, this.btnNextLevel])
     this.selectedMenuButtonIndex = -1
 
     for (const btn of this.menuButtons) {
@@ -500,6 +832,11 @@ class MothershipScene extends Phaser.Scene {
   }
 
   pollMenuGamepad (delta) {
+    if (this.isOptionsMenuOpen) {
+      this.updateOptionsMenu(delta)
+      return
+    }
+
     const pad = getActiveGamepad(this)
     if (!pad || this.isLaunching) {
       this.menuGamepadNavState.lastDirection = null
@@ -518,7 +855,7 @@ class MothershipScene extends Phaser.Scene {
   }
 
   moveMenuSelectionDirection (direction) {
-    if (!this.menuButtons || this.menuButtons.length === 0) {
+    if (this.isOptionsMenuOpen || !this.menuButtons || this.menuButtons.length === 0) {
       return
     }
 
@@ -544,6 +881,7 @@ class MothershipScene extends Phaser.Scene {
 
     this.selectedMenuButtonIndex = nextIndex
     const selectedBtn = this.menuButtons[this.selectedMenuButtonIndex]
+    getAudio(this)?.playSfx(AUDIO_KEYS.UI_SELECT)
     this.applyMenuSelectionVisual(selectedBtn, true)
     this.updateSelectedMenuHighlight(selectedBtn)
     this.refreshPrerequisiteHighlights(selectedBtn)
@@ -737,7 +1075,7 @@ class MothershipScene extends Phaser.Scene {
   }
 
   activateSelectedMenuButton () {
-    if (this.isLaunching) {
+    if (this.isLaunching || this.isOptionsMenuOpen) {
       return
     }
 
@@ -1009,6 +1347,7 @@ class MothershipScene extends Phaser.Scene {
 
   flyShipOutAndStartLevel () {
     this.isLaunching = true
+    getAudio(this)?.stopLoop(AUDIO_KEYS.MOTHERSHIP_AMBIENT)
     this.stopCargoUnloadAnimation()
     this.btnNextLevel.disableInteractive()
     this.hoveredShopItem = null
@@ -1040,6 +1379,9 @@ class MothershipScene extends Phaser.Scene {
       y: (this.sys.game.canvas.height / 2) - 35,
       duration: SHIP_UNDOCK_TRANSITION_MS,
       ease: 'Sine.InOut',
+      onStart: () => {
+        getAudio(this)?.playSfx(AUDIO_KEYS.UNDOCK_LAUNCH)
+      },
       onComplete: () => {
         finishUndock()
       }
@@ -1340,16 +1682,21 @@ class MothershipScene extends Phaser.Scene {
             item.level++
           }
           item.onBuy()
+          awardPurchaseScore(cost)
+          getAudio(this)?.playSfx(AUDIO_KEYS.SCORE_TICK)
+          getAudio(this)?.playSfx(AUDIO_KEYS.UI_CONFIRM)
+        } else {
+          getAudio(this)?.playSfx(AUDIO_KEYS.UI_LOCKED)
         }
 
         this.refreshShopButtons()
-      }, { x: pos.x, y: pos.y, showCost: true, width: 196, height: 64 })
+      }, { x: pos.x, y: pos.y, showCost: true, width: TECH_TREE_SHOP_BUTTON_WIDTH, height: TECH_TREE_SHOP_BUTTON_HEIGHT })
       btn.shopItem = item
       btn.lockHintLabel = this.add.text(0, 0, '', {
         fontFamily: 'sans-serif',
         fontSize: 10,
         color: '#8a4a42',
-        wordWrap: { width: 176, useAdvancedWrap: true }
+        wordWrap: { width: TECH_TREE_SHOP_BUTTON_WIDTH - 24, useAdvancedWrap: true }
       })
       btn.lockHintLabel.setOrigin(0, 0)
       btn.lockHintLabel.setDepth(2)
@@ -1390,6 +1737,14 @@ class MothershipScene extends Phaser.Scene {
       this.setButtonPosition(item.button, pos.x, pos.y)
     }
 
+    if (this.techTreeCategoryLabels) {
+      for (const entry of this.techTreeCategoryLabels) {
+        const pos = getTechTreeCategoryLabelPosition(entry.category)
+        entry.label.setPosition(pos.x, pos.y)
+      }
+    }
+
+    this.layoutTechTreeTitle()
     this.renderTechTreeLinks()
   }
 
@@ -1400,6 +1755,14 @@ class MothershipScene extends Phaser.Scene {
 
     this.techTreeLinks.clear()
     const shopItemsByTechId = this.getShopItemsByTechId()
+
+    for (const divider of getTechTreeCategoryDividerSegments()) {
+      this.techTreeLinks.lineStyle(TECH_TREE_CATEGORY_DIVIDER_WIDTH, TECH_TREE_CATEGORY_DIVIDER_COLOR, TECH_TREE_CATEGORY_DIVIDER_ALPHA)
+      this.techTreeLinks.beginPath()
+      this.techTreeLinks.moveTo(divider.leftX, divider.y)
+      this.techTreeLinks.lineTo(divider.rightX, divider.y)
+      this.techTreeLinks.strokePath()
+    }
 
     for (const edge of TECH_TREE_EDGES) {
       const fromItem = shopItemsByTechId[edge.from]
@@ -1517,14 +1880,12 @@ class MothershipScene extends Phaser.Scene {
     this.pollMenuGamepad(delta)
     this.renderMothershipThrusters()
     updateCargoUnloadAnimation(this, this.cargoUnloadState, delta)
-    updateResourceHudBoxes(this.resourceHudBoxes)
+    this.layoutResourceHud()
 
-    this.txtHp.setText('Hull Integrity: ' + window.gameState.playerCurrentHealth + ' / ' + window.gameState.playerMaxHealth)
-    this.layoutHullHud()
-    applyHullIntegrityHudStyle(this, this.txtHp, window.gameState.playerCurrentHealth, window.gameState.playerMaxHealth)
     this.refreshLevelHud()
     this.refreshCargoHud()
     this.renderShipBooster()
+    getAudio(this)?.ensureMusicLooping()
   }
 }
 

@@ -14,6 +14,8 @@ import {
   shouldSkipGrappleDetachAsteroidPhysics,
   shouldSkipGrappleRideAsteroidPhysics
 } from '../utils/grappleDock.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 
 export const grappleMethods = {
   getGrappleUpgradeLevel () {
@@ -40,6 +42,7 @@ export const grappleMethods = {
 
   releaseGrapple (options = {}) {
     const wasAttached = this.grappleState === 'attached'
+    const wasPulling = this.grappleState === 'pulling' || this.grappleState === 'flying'
     const detachAsteroid = wasAttached ? this.grappleTarget : null
     this.stopDrilling()
 
@@ -63,6 +66,13 @@ export const grappleMethods = {
 
     if (wasAttached && options.reverseBoost) {
       this.pendingAttachReverseBoost = true
+    }
+
+    if (wasAttached || wasPulling) {
+      getAudio(this)?.playSfx(AUDIO_KEYS.GRAPPLE_RELEASE, {
+        source: { x: this.player?.x, y: this.player?.y }
+      })
+      getAudio(this)?.stopLoop(AUDIO_KEYS.GRAPPLE_REEL)
     }
 
     if (this.player?.body && this.grappleRideBounceX !== undefined) {
@@ -118,13 +128,19 @@ export const grappleMethods = {
     }
 
     this.grappleState = 'attached'
+    getAudio(this)?.stopLoop(AUDIO_KEYS.GRAPPLE_REEL)
+    getAudio(this)?.playSfx(AUDIO_KEYS.GRAPPLE_ATTACH, {
+      source: {
+        x: this.grappleTarget?.x ?? this.player?.x,
+        y: this.grappleTarget?.y ?? this.player?.y
+      }
+    })
     if (this.player?.body) {
       this.grappleRideBounceX = this.player.body.bounce.x
       this.grappleRideBounceY = this.player.body.bounce.y
       this.player.body.setBounce(0, 0)
     }
     this.syncPlayerToGrappleTarget()
-    this.revealAsteroidMinerals(this.grappleTarget)
     this.startDrilling()
   },
 
@@ -308,6 +324,9 @@ export const grappleMethods = {
 
     this.grappleHook = hook
     this.grappleState = 'flying'
+    getAudio(this)?.playSfx(AUDIO_KEYS.GRAPPLE_FIRE, {
+      source: { x: this.player?.x, y: this.player?.y }
+    })
 
     for (const asteroid of this.asteroids) {
       if (asteroid?.active && !isCollectOnlyAsteroid(asteroid)) {

@@ -8,12 +8,12 @@ import {
 import { MOTHERSHIP_SHIELD_RADIUS } from '../constants/asteroids.js'
 import { consumeBattery, getScannerBatteryDrainRate, getNanobotBatteryDrainRate } from '../state/ship.js'
 import { getBatteryRechargeFuelPerPct, getGrappleBatteryDrainRate } from '../utils/upgrades.js'
-import { getBatteryChargePercent } from '../utils/hudFormat.js'
 import {
   getDockClosureInfo,
   getFuelLostGraceDecayMultiplier,
   applyDistressTow
 } from '../utils/fuelRescue.js'
+import { formatFuelHudLabel, formatBatteryHudLabel } from '../ui/hud.js'
 
 export const fuelBatteryMethods = {
   updateFuelState (delta) {
@@ -99,6 +99,10 @@ export const fuelBatteryMethods = {
       }
     }
 
+    if ((this.nebulaBatteryDrainPerSec ?? 0) > 0) {
+      drainPerSec += this.nebulaBatteryDrainPerSec
+    }
+
     if (drainPerSec > 0) {
       consumeBattery(delta, drainPerSec)
 
@@ -142,26 +146,24 @@ export const fuelBatteryMethods = {
   getFuelHudLabel () {
     const fuel = Math.max(0, Math.round(window.gameState.fuelCurrent ?? 0))
     const maxFuel = window.gameState.fuelMax ?? PLAYER_FUEL_MAX_DEFAULT
-    let label = 'Fuel: ' + fuel + ' / ' + maxFuel
+    let suffix = ''
 
     if (fuel <= 0 && this.fuelLostGraceMs > 0 && !this.isReturningToMothership) {
       const secondsLeft = Math.ceil(this.fuelLostGraceMs / 1000)
 
       if (this.fuelRescueDistressTowActive) {
-        label += '  — Distress tow'
+        suffix = '  — Distress tow'
       } else if ((this.fuelRescueApproachFactor ?? 0) >= 0.35) {
-        label += '  — Gliding to dock (' + secondsLeft + 's)'
+        suffix = '  — Gliding to dock (' + secondsLeft + 's)'
       } else {
-        label += '  — Lost in ' + secondsLeft + 's'
+        suffix = '  — Lost in ' + secondsLeft + 's'
       }
     }
 
-    return label
+    return formatFuelHudLabel(fuel, maxFuel, suffix)
   },
 
   getBatteryHudLabel () {
-    const charge = getBatteryChargePercent(window.gameState.batteryCurrent, window.gameState.batteryMax)
-
-    return 'Battery: ' + charge + '%'
+    return formatBatteryHudLabel(window.gameState.batteryCurrent, window.gameState.batteryMax)
   }
 }

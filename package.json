@@ -3,6 +3,9 @@
     "node": ">=20"
   },
   "scripts": {
+    "audio:sync": "node scripts/sync-audio-assets.mjs",
+    "predev": "npm run audio:sync",
+    "prebuild": "npm run audio:sync",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

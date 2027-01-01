@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   shadeHexColor,
   getAsteroidColorsForResource,
+  UNIDENTIFIED_ASTEROID_COLORS,
   getAsteroidMineralCapacity,
   ASTEROID_WOBBLE_MIN,
   ASTEROID_WOBBLE_AMPLITUDE,
@@ -44,6 +45,15 @@ describe('getAsteroidColorsForResource', () => {
 
     expect(colors.base).toBe(iron.base)
     expect(RESOURCE_COLORS.iron).toBeTruthy()
+  })
+})
+
+describe('UNIDENTIFIED_ASTEROID_COLORS', () => {
+  it('uses neutral gray palette distinct from resource colors', () => {
+    const iron = getAsteroidColorsForResource('iron')
+
+    expect(UNIDENTIFIED_ASTEROID_COLORS.base).not.toBe(iron.base)
+    expect(UNIDENTIFIED_ASTEROID_COLORS.edge).toBeTruthy()
   })
 })
 

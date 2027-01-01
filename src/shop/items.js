@@ -172,10 +172,6 @@ class ShopItemShipScanner extends ShopItem {
     return 'scanner'
   }
 
-  getPrerequisites () {
-    return [{ techId: 'health', minLevel: 1 }]
-  }
-
   constructor () {
     super()
     this.level = 0
@@ -312,7 +308,7 @@ class ShopItemBatteryCapacity extends ShopItem {
   }
 
   getPrerequisites () {
-    return [{ techId: 'scanner', minLevel: 1 }]
+    return [{ techId: 'speed', minLevel: 1 }]
   }
 
   constructor () {
@@ -448,10 +444,6 @@ class ShopItemDrillSpeed extends ShopItem {
     return 'drill'
   }
 
-  getPrerequisites () {
-    return [{ techId: 'tractor', minLevel: 1 }]
-  }
-
   constructor () {
     super()
     this.level = 0
@@ -576,6 +568,40 @@ class ShopItemCargoHold extends ShopItem {
   }
 }
 
+class ShopItemPulseLaser extends ShopItem {
+  getTechId () {
+    return 'pulseLaser'
+  }
+
+  getPrerequisites () {
+    return [{ techId: 'drill', minLevel: 1 }]
+  }
+
+  onBuy () {
+    window.gameState.pulseLaserUnlocked = true
+  }
+
+  getName () {
+    return 'Pulse Laser Drill'
+  }
+
+  canBuy () {
+    return !window.gameState.pulseLaserUnlocked
+  }
+
+  hasLevel () {
+    return false
+  }
+
+  getCost () {
+    return {
+      iron: 8,
+      helium3: 6,
+      crystal: 4
+    }
+  }
+}
+
 class ShopItemExplosiveCharge extends ShopItem {
   getTechId () {
     return 'explosive'
@@ -623,6 +649,7 @@ export {
   ShopItemGrappleWinch,
   ShopItemDrillSpeed,
   ShopItemDrillYield,
+  ShopItemPulseLaser,
   ShopItemCargoHold,
   ShopItemExplosiveCharge
 }

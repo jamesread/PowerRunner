@@ -84,6 +84,10 @@ function getScannerRange (level) {
 }
 
 function getScannerMarkerColor (asteroid) {
+  if (!asteroid?.isIdentified) {
+    return 0x636970
+  }
+
   if (asteroid?.isHazard) {
     return 0xd35d5d
   }

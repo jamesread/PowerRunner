@@ -14,6 +14,8 @@ import {
   getBodySpeed,
   getGrappleRideCollisionDamageScale
 } from '../utils/grappleDock.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 
 export const playerMethods = {
   onAsteroidHitPlayer (asteroid) {
@@ -31,6 +33,10 @@ export const playerMethods = {
 
     this.asteroidHitCooldownMs = 450
     this.triggerShipDamageFeedback()
+    getAudio(this)?.playSfx(
+      asteroid.isHazard ? AUDIO_KEYS.HAZARD_ASTEROID_HIT : AUDIO_KEYS.HULL_IMPACT,
+      { source: { x: this.player?.x, y: this.player?.y } }
+    )
 
     let impactDamage = asteroid.collisionDamage ?? 10
     if (this.grappleState === 'attached' && this.grappleTarget?.active) {
@@ -192,6 +198,9 @@ export const playerMethods = {
     fragment.body.enable = false
     this.collectorGrabPulseMs = 220
     this.lastPincerOpen = null
+    getAudio(this)?.playSfx(AUDIO_KEYS.FRAGMENT_COLLECT, {
+      source: { x: fragment.x, y: fragment.y }
+    })
 
     this.tweens.add({
       targets: fragment,
@@ -365,8 +374,11 @@ export const playerMethods = {
     }
 
     const speed = Math.hypot(this.player.body.velocity.x, this.player.body.velocity.y)
-    if (speed > PLAYER_MAX_SPEED) {
-      const scale = PLAYER_MAX_SPEED / speed
+    const maxSpeed = typeof this.getPlayerSpeedCap === 'function'
+      ? this.getPlayerSpeedCap()
+      : PLAYER_MAX_SPEED
+    if (speed > maxSpeed) {
+      const scale = maxSpeed / speed
       this.player.body.velocity.x *= scale
       this.player.body.velocity.y *= scale
     }
@@ -408,6 +420,9 @@ export const playerMethods = {
 
     window.gameState.deathReason = 'lost'
     resetCargo()
+    getAudio(this)?.stopAllLoops()
+    getAudio(this)?.stopMusic(500)
+    getAudio(this)?.playSfx(AUDIO_KEYS.DEATH_STING)
     this.scene.start('death')
   }
 }

@@ -1,0 +1,28 @@
+const RESOURCE_MINED_SCORE = {
+  iron: 75,
+  helium3: 112,
+  crystal: 175
+}
+
+const RESOURCE_DELIVERED_SCORE = {
+  iron: 175,
+  helium3: 262,
+  crystal: 400
+}
+
+const PURCHASE_COST_SCORE = {
+  iron: 210,
+  helium3: 340,
+  crystal: 475
+}
+
+const LEVEL_COMPLETE_BASE = 4000
+const LEVEL_COMPLETE_PER_LEVEL = 225
+
+export {
+  RESOURCE_MINED_SCORE,
+  RESOURCE_DELIVERED_SCORE,
+  PURCHASE_COST_SCORE,
+  LEVEL_COMPLETE_BASE,
+  LEVEL_COMPLETE_PER_LEVEL
+}

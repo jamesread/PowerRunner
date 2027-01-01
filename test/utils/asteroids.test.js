@@ -123,6 +123,12 @@ describe('getMiningFieldParams', () => {
   it('clamps progress at 0 for level 1', () => {
     expect(getMiningFieldProgress(1)).toBe(0)
   })
+
+  it('ramps difficulty progress 20% faster', () => {
+    // Unscaled progress at level 13 is 0.5; with 1.2x rate it is 0.6.
+    expect(getMiningFieldProgress(13)).toBeCloseTo(0.6)
+    expect(getMiningFieldProgress(21)).toBe(1)
+  })
 })
 
 describe('getFieldAsteroidSpawnRadius', () => {

@@ -50,6 +50,12 @@ function getAsteroidColorsForResource (resourceType) {
   }
 }
 
+const UNIDENTIFIED_ASTEROID_COLORS = {
+  base: 0x636970,
+  edge: 0x42464c,
+  crater: 0x7a8088
+}
+
 const ASTEROID_WOBBLE_MIN = 0.78
 const ASTEROID_WOBBLE_AMPLITUDE = 0.42
 
@@ -151,6 +157,7 @@ export {
   getRandomAsteroidResourceType,
   shadeHexColor,
   getAsteroidColorsForResource,
+  UNIDENTIFIED_ASTEROID_COLORS,
   getAsteroidPointCount,
   getAsteroidWobble,
   getAsteroidOutlinePoints,

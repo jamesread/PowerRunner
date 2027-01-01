@@ -1,15 +1,23 @@
 import { Phaser } from '../phaser.js'
-import { RESOURCE_TYPES } from '../constants/resources.js'
 import { getCargoAmount } from '../state/economy.js'
 import {
   createHudText,
+  syncHudTextBox,
   placeHudBox,
+  placeHudBoxRight,
   getHudBoxNaturalWidth,
   getHudBoxBottom,
   getYClearOfHudBoxes
 } from '../ui/hud.js'
 import { HUD_MARGIN, HUD_ROW_GAP, HUD_COLUMN_GAP, HUD_RIGHT_COLUMN_MIN_WIDTH } from '../constants/theme.js'
-import { createResourceHudBoxes, updateResourceHudBoxes } from '../ui/resourceHud.js'
+import {
+  createResourceHudBoxes,
+  updateResourceHudBoxes,
+  formatCargoWithBankedLabel
+} from '../ui/resourceHud.js'
+
+// Resource labels carry 4px of vertical padding inside their boxes.
+const RESOURCE_HUD_PADDING_Y = 4
 
 export const hudMethods = {
   registerLevelResizeHandler () {
@@ -25,19 +33,16 @@ export const hudMethods = {
     this.layoutPauseMenu()
   },
 
-  getResourceHudEndX () {
-    let xOffset = this.resourceHudBoxes?.x ?? 10
+  getShipReadoutEndX () {
+    let maxRight = HUD_MARGIN
 
-    if (this.resourceHudBoxes?.items) {
-      for (const resourceKey of RESOURCE_TYPES) {
-        const hudItem = this.resourceHudBoxes.items[resourceKey]
-        if (hudItem?.label?.hudBox) {
-          xOffset = hudItem.label.hudBox.x + hudItem.label.hudBox.width + this.resourceHudBoxes.gap
-        }
+    for (const label of [this.txtHp, this.txtFuel, this.txtBattery]) {
+      if (label?.hudBox) {
+        maxRight = Math.max(maxRight, label.hudBox.x + label.hudBox.width)
       }
     }
 
-    return xOffset
+    return maxRight
   },
 
   updateLevelHudLayout () {
@@ -46,29 +51,54 @@ export const hudMethods = {
     }
 
     const width = this.scale.width || this.sys.game.canvas.width
+    const height = this.scale.height || this.sys.game.canvas.height
     const left = HUD_MARGIN
+    const right = width - HUD_MARGIN
     const top = HUD_MARGIN
 
-    // Left, row 1: resources (laid out by updateResourceHudBoxes), then level.
-    placeHudBox(this.txtLevel, this.getResourceHudEndX(), top)
-
-    // Left, row 2: cargo and charges, flush with the left edge of row 1.
-    const row2Top = getHudBoxBottom(this.txtLevel) + HUD_ROW_GAP
-    placeHudBox(this.txtCargo, left, row2Top)
-
-    if (this.txtCharges) {
-      placeHudBox(this.txtCharges, this.txtCargo.hudBox.x + this.txtCargo.hudBox.width + HUD_COLUMN_GAP, row2Top)
-    }
-
-    // Right column: hull, fuel, battery, one width, flush with the right edge.
+    // Left column: hull, fuel, battery, one width, flush with the left edge.
     const column = [this.txtHp, this.txtFuel, this.txtBattery].filter(Boolean)
     const columnWidth = Math.max(HUD_RIGHT_COLUMN_MIN_WIDTH, ...column.map(getHudBoxNaturalWidth))
-    const columnX = width - HUD_MARGIN - columnWidth
-    let rowTop = top
+    let leftTop = top
 
     for (const label of column) {
-      placeHudBox(label, columnX, rowTop, columnWidth)
-      rowTop = getHudBoxBottom(label) + HUD_ROW_GAP
+      placeHudBox(label, left, leftTop, columnWidth)
+      leftTop = getHudBoxBottom(label) + HUD_ROW_GAP
+    }
+
+    // Right: resources flush with the right edge, cargo and charges below.
+    updateResourceHudBoxes(
+      this.resourceHudBoxes,
+      getCargoAmount,
+      formatCargoWithBankedLabel,
+      { rightX: right, y: top + RESOURCE_HUD_PADDING_Y }
+    )
+
+    const resourceBoxes = Object.values(this.resourceHudBoxes.items).map((item) => item.label)
+    const rightColumn = [this.txtCargo, this.txtCharges].filter(Boolean)
+    const rightColumnWidth = Math.max(...rightColumn.map(getHudBoxNaturalWidth))
+    let rightTop = Math.max(...resourceBoxes.map(getHudBoxBottom)) + HUD_ROW_GAP
+
+    for (const label of rightColumn) {
+      placeHudBoxRight(label, right, rightTop, rightColumnWidth)
+      rightTop = getHudBoxBottom(label) + HUD_ROW_GAP
+    }
+
+    // Centre: level.
+    syncHudTextBox(this.txtLevel)
+    placeHudBox(this.txtLevel, Math.round((width - this.txtLevel.hudBox.width) / 2), top)
+
+    // Bottom left: the fitted drill head, when there is one.
+    if (this.txtDrill?.active) {
+      const drillLabel = this.getDrillHudLabel?.() ?? ''
+      const showDrill = drillLabel.length > 0
+      this.txtDrill.setVisible(showDrill)
+      this.txtDrill.hudBox?.setVisible(showDrill)
+
+      if (showDrill) {
+        syncHudTextBox(this.txtDrill)
+        placeHudBox(this.txtDrill, left, height - HUD_MARGIN - this.txtDrill.hudBox.height)
+      }
     }
   },
 
@@ -80,7 +110,8 @@ export const hudMethods = {
       this.txtCharges,
       this.txtHp,
       this.txtFuel,
-      this.txtBattery
+      this.txtBattery,
+      this.txtDrill?.visible ? this.txtDrill : null
     ]
 
     return labels.filter((label) => label?.hudBox).map((label) => label.hudBox)
@@ -106,6 +137,8 @@ export const hudMethods = {
       this.txtLevel?.hudBox,
       this.txtCharges,
       this.txtCharges?.hudBox,
+      this.txtDrill,
+      this.txtDrill?.hudBox,
       this.dockNavArrow,
       this.dockNavDistanceBg,
       this.dockNavDistanceText,
@@ -127,13 +160,16 @@ export const hudMethods = {
   createHud () {
     const textStyle = { color: '#000000', fontSize: 16, fontFamily: 'sans-serif' }
 
-    this.resourceHudBoxes = createResourceHudBoxes(this, HUD_MARGIN, HUD_MARGIN + 4, { gap: HUD_COLUMN_GAP, style: textStyle })
-    this.txtHp = createHudText(this, 0, 10, 'hull', textStyle, { minWidth: 160 })
-    this.txtFuel = createHudText(this, 0, 34, 'fuel', textStyle, { minWidth: 160 })
-    this.txtBattery = createHudText(this, 0, 58, 'battery', textStyle, { minWidth: 160 })
-    this.txtLevel = createHudText(this, 0, 10, 'lvl', textStyle, { minWidth: 92 })
-    this.txtCargo = createHudText(this, 0, 34, 'cargo', textStyle, { minWidth: 110 })
-    this.txtCharges = createHudText(this, 0, 34, 'charges', textStyle, { minWidth: 140 })
+    this.resourceHudBoxes = createResourceHudBoxes(this, HUD_MARGIN, HUD_MARGIN + RESOURCE_HUD_PADDING_Y, { gap: HUD_COLUMN_GAP, style: textStyle })
+    this.txtHp = createHudText(this, 0, HUD_MARGIN, 'hull', textStyle, { minWidth: 160 })
+    this.txtFuel = createHudText(this, 0, HUD_MARGIN, 'fuel', textStyle, { minWidth: 160 })
+    this.txtBattery = createHudText(this, 0, HUD_MARGIN, 'battery', textStyle, { minWidth: 160 })
+    this.txtLevel = createHudText(this, 0, HUD_MARGIN, 'lvl', textStyle, { minWidth: 190 })
+    this.txtCargo = createHudText(this, 0, HUD_MARGIN, 'cargo', textStyle, { minWidth: 110 })
+    this.txtCharges = createHudText(this, 0, HUD_MARGIN, 'charges', textStyle, { minWidth: 140 })
+    this.txtDrill = createHudText(this, 0, HUD_MARGIN, 'drill', textStyle, { minWidth: 170 })
+    this.txtDrill.setVisible(false)
+    this.txtDrill.hudBox.setVisible(false)
 
     this.tweenResourcesChanged = this.tweens.addCounter({
       from: 0,
@@ -206,7 +242,7 @@ export const hudMethods = {
     this.createDockingNavHud()
     this.createScannerHud()
 
-    updateResourceHudBoxes(this.resourceHudBoxes, getCargoAmount)
+    updateResourceHudBoxes(this.resourceHudBoxes, getCargoAmount, formatCargoWithBankedLabel)
     this.updateLevelHudLayout()
   }
 }

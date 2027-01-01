@@ -6,6 +6,8 @@ import { getActiveGamepad, isGamepadScannerHeld } from '../input/gamepad.js'
 import { getScannerRange, getScannerMarkerColor } from '../utils/tools.js'
 import { worldToScreenPoint, isScreenPointVisible, getScreenEdgePointFromAngle } from '../utils/geometry.js'
 import { SPACE_ACCENT_COLOR } from '../constants/theme.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 
 export const scannerMethods = {
   createScannerHud () {
@@ -72,7 +74,20 @@ export const scannerMethods = {
 
   resetScannerCharge () {
     this.scannerHoldMs = 0
-    this.updateScannerChargeHud(false)
+    this.refreshScannerHudVisibility()
+  },
+
+  refreshScannerHudVisibility () {
+    const scannerLevel = window.gameState.scannerLevel ?? 0
+    const showIdleBar = scannerLevel > 0 &&
+      !this.isReturningToMothership &&
+      !this.scanPulseActive
+
+    this.updateScannerChargeHud(showIdleBar)
+
+    if (showIdleBar) {
+      this.updateScannerHudLayout()
+    }
   },
 
   resetScannerState () {
@@ -112,6 +127,11 @@ export const scannerMethods = {
     this.scanPulseRange = getScannerRange(scannerLevel)
     this.scanRevealRadius = 0
     this.scannedAsteroids = []
+    getAudio(this)?.stopLoop(AUDIO_KEYS.SCANNER_CHARGE)
+    this._audioScannerCharging = false
+    getAudio(this)?.playSfx(AUDIO_KEYS.SCANNER_PULSE, {
+      source: { x: this.player?.x, y: this.player?.y }
+    })
 
     for (const asteroid of this.asteroids) {
       if (asteroid) {
@@ -151,8 +171,7 @@ export const scannerMethods = {
 
       const dist = Math.hypot(asteroid.x - this.player.x, asteroid.y - this.player.y)
       if (dist <= this.scanRevealRadius) {
-        asteroid.isScanned = true
-        this.revealAsteroidMinerals(asteroid)
+        this.identifyAsteroid(asteroid)
         this.scannedAsteroids.push(asteroid)
       }
     }
@@ -234,7 +253,8 @@ export const scannerMethods = {
 
     const scannerLevel = window.gameState.scannerLevel ?? 0
     if (scannerLevel <= 0 || !this.player || this.isReturningToMothership) {
-      this.resetScannerCharge()
+      this.scannerHoldMs = 0
+      this.updateScannerChargeHud(false)
       return
     }
 
@@ -247,6 +267,7 @@ export const scannerMethods = {
     if (this.keyQ?.isDown || isGamepadScannerHeld(pad)) {
       this.scannerHoldMs += delta
       this.updateScannerChargeHud(true)
+      this.updateScannerHudLayout()
 
       if (this.scannerHoldMs >= SCANNER_HOLD_MS) {
         this.beginScanPulse(scannerLevel)
@@ -255,6 +276,7 @@ export const scannerMethods = {
       return
     }
 
-    this.resetScannerCharge()
+    this.scannerHoldMs = 0
+    this.refreshScannerHudVisibility()
   }
 }

@@ -6,6 +6,8 @@ import {
   CHARGE_BLAST_DAMAGE_MIN
 } from '../constants/tools.js'
 import { rotateAsteroidLocalPoint } from '../utils/geometry.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 
 export const explosivesMethods = {
   clearPlacedCharges () {
@@ -57,6 +59,9 @@ export const explosivesMethods = {
     }
     charge.marker.setDepth(9)
     this.placedCharges.push(charge)
+    getAudio(this)?.playSfx(AUDIO_KEYS.EXPLOSIVE_PLACE, {
+      source: { x: this.player?.x, y: this.player?.y }
+    })
 
     this.releaseGrapple()
   },
@@ -140,6 +145,9 @@ export const explosivesMethods = {
     }
 
     this.removePlacedCharge(charge)
+    getAudio(this)?.playSfx(AUDIO_KEYS.EXPLOSIVE_DETONATE, {
+      source: { x: blastX, y: blastY }
+    })
     this.spawnChargeBlastFx(blastX, blastY)
     this.applyChargeBurstDamage(blastX, blastY)
 

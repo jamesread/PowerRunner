@@ -3,6 +3,7 @@ import { PLAYER_FUEL_MAX_DEFAULT } from '../constants/player.js'
 class GameState {
   constructor () {
     this.level = 1
+    this.score = 0
     this.resources = {
       iron: 18,
       helium3: 10,
@@ -28,12 +29,18 @@ class GameState {
     this.drillSpeedLevel = 0
     this.drillYieldLevel = 0
     this.cargoHoldLevel = 0
+    this.activeDrillHead = 'basic'
+    this.pulseLaserUnlocked = false
     this.supercapacitorLevel = 0
     this.grappleLevel = 0
     this.tractorBeamLevel = 0
     this.scannerLevel = 0
     this.nanobotLevel = 0
     this.explosiveCharges = 0
+    this.musicVolume = 0.55
+    this.sfxVolume = 0.85
+    this.musicEnabled = true
+    this.sfxEnabled = true
   }
 }
 

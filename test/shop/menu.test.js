@@ -16,9 +16,9 @@ import {
 
 describe('getTechTreeNodePosition', () => {
   it('returns layout coordinates for known tech ids', () => {
-    const pos = getTechTreeNodePosition('tractor')
+    const pos = getTechTreeNodePosition('scanner')
 
-    expect(pos.x).toBe(TECH_TREE_ORIGIN_X + TECH_TREE_COL_WIDTH)
+    expect(pos.x).toBe(TECH_TREE_ORIGIN_X)
     expect(pos.y).toBe(TECH_TREE_ORIGIN_Y)
   })
 
@@ -78,12 +78,12 @@ function makeTechButton (techId) {
 
 describe('directional menu navigation', () => {
   const buttons = [
-    makeTechButton('speed'),
-    makeTechButton('health'),
-    makeTechButton('tractor'),
     makeTechButton('scanner'),
+    makeTechButton('health'),
+    makeTechButton('speed'),
+    makeTechButton('endGirder'),
     makeTechButton('nanobots'),
-    makeTechButton('grapple')
+    makeTechButton('tractor')
   ]
 
   it('selects the top-left button as the initial focus target', () => {
@@ -93,6 +93,16 @@ describe('directional menu navigation', () => {
       makePositionedButton(100, 150),
       makePositionedButton(120, 150)
     ])).toBe(1)
+  })
+
+  it('prefers the survey root when it is top-left in the tech tree', () => {
+    const surveyFirst = [
+      makeTechButton('scanner'),
+      makeTechButton('health'),
+      makeTechButton('speed')
+    ]
+
+    expect(findInitialMenuSelectionIndex(surveyFirst)).toBe(0)
   })
 
   it('moves down to the item below even when the current button is visually lifted', () => {
@@ -105,20 +115,23 @@ describe('directional menu navigation', () => {
     const healthIndex = 1
 
     expect(findMenuSelectionInDirection(buttons, healthIndex, 'up')).toBe(0)
-    expect(findMenuSelectionInDirection(buttons, healthIndex, 'down')).toBe(4)
+    expect(findMenuSelectionInDirection(buttons, healthIndex, 'down')).toBe(2)
   })
 
   it('moves left and right to the nearest button on screen', () => {
     const healthIndex = 1
 
-    expect(findMenuSelectionInDirection(buttons, healthIndex, 'right')).toBe(3)
+    expect(findMenuSelectionInDirection(buttons, healthIndex, 'right')).toBe(4)
     expect(findMenuSelectionInDirection(buttons, healthIndex, 'left')).toBe(healthIndex)
   })
 
   it('prefers same-row neighbors when moving horizontally', () => {
-    const withGrapple = [...buttons.slice(0, 5), makeTechButton('grapple'), makeTechButton('drill')]
+    const withDrillYield = [
+      makeTechButton('drill'),
+      makeTechButton('drillYield')
+    ]
 
-    expect(findMenuSelectionInDirection(withGrapple, 5, 'right')).toBe(6)
+    expect(findMenuSelectionInDirection(withDrillYield, 0, 'right')).toBe(1)
   })
 
   it('moves from an implicit top-left start when nothing is selected', () => {
@@ -126,7 +139,7 @@ describe('directional menu navigation', () => {
   })
 
   it('moves between chrome buttons on the same row before nearby off-row items', () => {
-    const treeButtons = ['speed', 'health', 'tractor', 'scanner', 'nanobots', 'cargo'].map((techId) => makeTechButton(techId))
+    const treeButtons = ['scanner', 'health', 'speed', 'endGirder', 'nanobots', 'cargo'].map((techId) => makeTechButton(techId))
     const menuButtons = [
       ...treeButtons,
       makePositionedButton(110, 500, { baseX: 110, baseY: 500, titleLabel: { text: 'Fullscreen' } }),
@@ -138,8 +151,8 @@ describe('directional menu navigation', () => {
 
     expect(findMenuSelectionInDirection(menuButtons, fullscreenIndex, 'right')).toBe(undockIndex)
     expect(findMenuSelectionInDirection(menuButtons, undockIndex, 'left')).toBe(fullscreenIndex)
-    expect(findMenuSelectionInDirection(menuButtons, fullscreenIndex, 'up')).toBe(4)
-    expect(findMenuSelectionInDirection(menuButtons, cargoIndex, 'down')).toBe(undockIndex)
+    expect(findMenuSelectionInDirection(menuButtons, fullscreenIndex, 'up')).toBe(1)
+    expect(findMenuSelectionInDirection(menuButtons, cargoIndex, 'down')).toBe(2)
     expect(findMenuSelectionInDirection(menuButtons, fullscreenIndex, 'left')).toBe(fullscreenIndex)
     expect(findMenuSelectionInDirection(menuButtons, undockIndex, 'right')).toBe(undockIndex)
   })

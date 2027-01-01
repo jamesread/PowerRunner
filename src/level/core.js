@@ -6,9 +6,11 @@ import {
   syncHudTextBox,
   applyHullIntegrityHudStyle,
   applyFuelHudStyle,
-  applyBatteryHudStyle
+  applyBatteryHudStyle,
+  applyCargoHudStyle
 } from '../ui/hud.js'
-import { updateResourceHudBoxes } from '../ui/resourceHud.js'
+import { updateResourceHudBoxes, formatCargoWithBankedLabel } from '../ui/resourceHud.js'
+import { getLevelScoreHudLabel } from '../utils/score.js'
 import { PLAYER_FUEL_MAX_DEFAULT } from '../constants/player.js'
 
 export const coreMethods = {
@@ -39,11 +41,15 @@ export const coreMethods = {
     this.createDevMenu()
     this.createPauseMenu()
     this.registerLevelResizeHandler()
+    this.initDirectorState()
+    this.initLevelAudio()
+    this.initMiningRun()
+    this.startLevelMusic()
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.clearTransitionFx()
+      this.stopLevelAudio()
     })
-    this.initDirectorState()
-    this.initMiningRun()
 
     if (this.shipTransitionData?.type === 'undock') {
       this.beginUndockTransition(this.shipTransitionData)
@@ -63,9 +69,11 @@ export const coreMethods = {
     this.keyQ = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Q)
     this.keyZ = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z)
     this.keyT = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.T)
+    this.keyC = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.C)
     this.gamepadPauseWasDown = false
     this.gamepadGrappleWasDown = false
     this.gamepadNanobotWasDown = false
+    this.gamepadDrillCycleWasDown = false
     this.lastGrappleMs = 0
     this.asteroidHitCooldownMs = 0
   },
@@ -128,6 +136,9 @@ export const coreMethods = {
     }
     this.updateMothershipShield(delta)
     this.updatePlayerMovement(delta, pad)
+    this.updateGravityWells(delta)
+    this.updateGasClouds(delta)
+    this.updateNebulae(delta)
     this.updateFuelState(delta)
     this.updateGrapple(delta)
     this.updateDrilling(delta)
@@ -147,6 +158,14 @@ export const coreMethods = {
     if (Phaser.Input.Keyboard.JustDown(this.keyT)) {
       this.toggleNanobots()
     }
+    if (Phaser.Input.Keyboard.JustDown(this.keyC)) {
+      this.cycleDrillHead()
+    }
+    const drillCyclePressed = !!(pad?.left || pad?.right)
+    if (window.gameState.pulseLaserUnlocked && drillCyclePressed && !this.gamepadDrillCycleWasDown) {
+      this.cycleDrillHead()
+    }
+    this.gamepadDrillCycleWasDown = drillCyclePressed
     if (pad?.X && !this.gamepadGrappleWasDown) {
       this.fireGrappleHook()
     }
@@ -156,6 +175,8 @@ export const coreMethods = {
       this.toggleNanobots()
     }
     this.gamepadNanobotWasDown = pad?.Y ?? false
+
+    this.updateLevelAudio(delta)
 
     this.renderPlayerThrusters(this.isThrusting, this.isReverseThrusting)
     this.collectorPincerTimer += delta
@@ -168,11 +189,12 @@ export const coreMethods = {
     this.renderPlayerDamageOverlay(delta)
     this.renderNanobotFx(delta)
 
-    updateResourceHudBoxes(this.resourceHudBoxes, getCargoAmount)
-    this.txtLevel.setText('Level: ' + this.level)
+    updateResourceHudBoxes(this.resourceHudBoxes, getCargoAmount, formatCargoWithBankedLabel)
+    this.txtLevel.setText(getLevelScoreHudLabel(this.level))
     syncHudTextBox(this.txtLevel)
     this.txtCargo.setText('Cargo: ' + getCargoTotal() + ' / ' + window.gameState.cargoMaxUnits)
     syncHudTextBox(this.txtCargo)
+    applyCargoHudStyle(this, this.txtCargo, getCargoTotal(), window.gameState.cargoMaxUnits)
     const chargeCount = window.gameState.explosiveCharges ?? 0
     let chargeLabel = 'Charges: ' + chargeCount
     if (chargeCount > 0 && this.grappleState === 'attached') {
@@ -180,6 +202,13 @@ export const coreMethods = {
     }
     this.txtCharges.setText(chargeLabel)
     syncHudTextBox(this.txtCharges)
+    if (this.txtDrill) {
+      const drillLabel = this.getDrillHudLabel()
+      if (drillLabel) {
+        this.txtDrill.setText(drillLabel)
+        syncHudTextBox(this.txtDrill)
+      }
+    }
     this.txtHp.setText(this.getHullHudLabel())
     syncHudTextBox(this.txtHp)
     applyHullIntegrityHudStyle(this, this.txtHp, window.gameState.playerCurrentHealth, window.gameState.playerMaxHealth)

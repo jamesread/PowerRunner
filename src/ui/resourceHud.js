@@ -2,6 +2,17 @@ import { RESOURCE_TYPES, RESOURCE_COLORS, RESOURCE_LABELS } from '../constants/r
 import { getResourceAmount } from '../state/economy.js'
 import { createHudText, syncHudTextBox } from './hud.js'
 
+function formatCargoWithBankedLabel (resourceKey, cargoAmount) {
+  const banked = getResourceAmount(resourceKey)
+  const cargo = cargoAmount ?? 0
+
+  if (banked > 0) {
+    return RESOURCE_LABELS[resourceKey] + ': ' + cargo + ' (' + banked + ')'
+  }
+
+  return RESOURCE_LABELS[resourceKey] + ': ' + cargo
+}
+
 function createResourceIcon (scene, resourceKey, x, y, size = 5) {
   const icon = scene.add.graphics()
   const color = RESOURCE_COLORS[resourceKey]
@@ -67,8 +78,15 @@ function createResourceHudBoxes (scene, x, y, options = {}) {
   }
 }
 
-function updateResourceHudBoxes (resourceHudBoxes, amountGetter = getResourceAmount) {
-  let xOffset = resourceHudBoxes.x
+function formatResourceHudLabel (resourceKey, amount) {
+  return RESOURCE_LABELS[resourceKey] + ': ' + amount
+}
+
+function layoutResourceHudLeft (resourceHudBoxes, x, y) {
+  resourceHudBoxes.x = x
+  resourceHudBoxes.y = y
+  resourceHudBoxes.rightX = null
+  let xOffset = x
 
   for (const resourceKey of RESOURCE_TYPES) {
     const hudItem = resourceHudBoxes.items[resourceKey]
@@ -76,13 +94,75 @@ function updateResourceHudBoxes (resourceHudBoxes, amountGetter = getResourceAmo
       continue
     }
 
-    hudItem.label.setText(RESOURCE_LABELS[resourceKey] + ': ' + amountGetter(resourceKey))
-    hudItem.label.setPosition(xOffset + resourceHudBoxes.paddingX, resourceHudBoxes.y)
+    hudItem.label.setOrigin(0, 0)
+    hudItem.label.setPosition(xOffset + resourceHudBoxes.paddingX, y)
     syncHudTextBox(hudItem.label)
-    hudItem.icon.setPosition(hudItem.label.hudBox.x + resourceHudBoxes.iconOffsetX, resourceHudBoxes.y + resourceHudBoxes.iconOffsetY)
+    hudItem.icon.setPosition(hudItem.label.hudBox.x + resourceHudBoxes.iconOffsetX, y + resourceHudBoxes.iconOffsetY)
 
     xOffset = hudItem.label.hudBox.x + hudItem.label.hudBox.width + resourceHudBoxes.gap
   }
+}
+
+function layoutResourceHudRight (resourceHudBoxes, rightX, y) {
+  resourceHudBoxes.y = y
+  let xEnd = rightX
+
+  for (let i = RESOURCE_TYPES.length - 1; i >= 0; i--) {
+    const resourceKey = RESOURCE_TYPES[i]
+    const hudItem = resourceHudBoxes.items[resourceKey]
+    if (!hudItem) {
+      continue
+    }
+
+    syncHudTextBox(hudItem.label)
+    const boxWidth = hudItem.label.hudBox.width
+    const boxLeft = xEnd - boxWidth
+
+    hudItem.label.setOrigin(0, 0)
+    hudItem.label.setPosition(boxLeft + resourceHudBoxes.paddingX, y)
+    syncHudTextBox(hudItem.label)
+    hudItem.icon.setPosition(hudItem.label.hudBox.x + resourceHudBoxes.iconOffsetX, y + resourceHudBoxes.iconOffsetY)
+
+    xEnd = boxLeft - resourceHudBoxes.gap
+  }
+
+  resourceHudBoxes.rightX = rightX
+}
+
+function getResourceHudLeftX (resourceHudBoxes) {
+  const firstItem = resourceHudBoxes.items?.[RESOURCE_TYPES[0]]
+
+  if (firstItem?.label?.hudBox) {
+    return firstItem.label.hudBox.x
+  }
+
+  return resourceHudBoxes.x
+}
+
+function updateResourceHudBoxes (resourceHudBoxes, amountGetter = getResourceAmount, labelFormatter = formatResourceHudLabel, layout) {
+  for (const resourceKey of RESOURCE_TYPES) {
+    const hudItem = resourceHudBoxes.items[resourceKey]
+    if (!hudItem) {
+      continue
+    }
+
+    hudItem.label.setText(labelFormatter(resourceKey, amountGetter(resourceKey)))
+    syncHudTextBox(hudItem.label)
+  }
+
+  const y = layout?.y ?? resourceHudBoxes.y
+
+  if (layout?.rightX != null) {
+    layoutResourceHudRight(resourceHudBoxes, layout.rightX, y)
+    return
+  }
+
+  if (layout?.x == null && resourceHudBoxes.rightX != null) {
+    layoutResourceHudRight(resourceHudBoxes, resourceHudBoxes.rightX, y)
+    return
+  }
+
+  layoutResourceHudLeft(resourceHudBoxes, layout?.x ?? resourceHudBoxes.x, y)
 }
 
 function setResourceHudCostHighlight (resourceHudBoxes, cost = null) {
@@ -112,6 +192,11 @@ function setResourceHudCostHighlight (resourceHudBoxes, cost = null) {
 export {
   createResourceIcon,
   createResourceHudBoxes,
+  formatResourceHudLabel,
+  formatCargoWithBankedLabel,
+  layoutResourceHudLeft,
+  layoutResourceHudRight,
+  getResourceHudLeftX,
   updateResourceHudBoxes,
   setResourceHudCostHighlight
 }

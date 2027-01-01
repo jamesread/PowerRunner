@@ -5,6 +5,7 @@ import {
   ShopItemTractorBeam,
   ShopItemRepair,
   ShopItemHullNanobots,
+  ShopItemShipScanner,
   ShopItemFuelCapacity,
   ShopItemBatteryCapacity,
   ShopItemSupercapacitors,
@@ -69,6 +70,24 @@ describe('ShopItem purchases', () => {
     expect(item.canBuy()).toBe(false)
   })
 
+  it('unlocks ship scanners without hull upgrades', () => {
+    const health = new ShopItemHealth()
+    const scanner = new ShopItemShipScanner()
+    const map = { health, scanner }
+
+    health.level = 0
+    expect(scanner.isUnlocked(map)).toBe(true)
+  })
+
+  it('unlocks mining drill speed without tractor beam', () => {
+    const tractor = new ShopItemTractorBeam()
+    const drill = new ShopItemDrillSpeed()
+    const map = { tractor, drill }
+
+    tractor.level = 0
+    expect(drill.isUnlocked(map)).toBe(true)
+  })
+
   it('nanobots require hull upgrades and cap at max level', () => {
     const health = new ShopItemHealth()
     const nanobots = new ShopItemHullNanobots()
@@ -82,6 +101,18 @@ describe('ShopItem purchases', () => {
 
     window.gameState.nanobotLevel = 5
     expect(nanobots.canBuy()).toBe(false)
+  })
+
+  it('locks high-capacity battery until thruster power is purchased', () => {
+    const speed = new ShopItemSpeed()
+    const battery = new ShopItemBatteryCapacity()
+    const map = { speed, battery }
+
+    speed.level = 0
+    expect(battery.isUnlocked(map)).toBe(false)
+
+    speed.level = 1
+    expect(battery.isUnlocked(map)).toBe(true)
   })
 
   it('applies capacity and drill upgrades to game state', () => {

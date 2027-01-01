@@ -6,6 +6,14 @@ import {
   pollDirectionalMenuGamepadAction
 } from '../input/menuNavigation.js'
 import { SPACE_BG_COLOR } from '../constants/theme.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
+import {
+  createAudioVolumeMenuControls,
+  layoutAudioVolumeRows,
+  tryAdjustAudioVolume,
+  isVolumeMenuButton
+} from '../ui/audioVolumeMenu.js'
 
 export const pauseMethods = {
   createPauseMenu () {
@@ -27,7 +35,7 @@ export const pauseMethods = {
     this.pauseTitle.setScrollFactor(0)
     this.pauseTitle.setDepth(depth + 1)
 
-    this.pauseHint = this.add.text(0, 0, 'Esc / P / Start / Select to resume', {
+    this.pauseHint = this.add.text(0, 0, 'Left / Right adjusts volume  |  Esc / P to resume', {
       fontFamily: 'sans-serif',
       fontSize: 14,
       color: '#aeb9c6'
@@ -36,16 +44,13 @@ export const pauseMethods = {
     this.pauseHint.setScrollFactor(0)
     this.pauseHint.setDepth(depth + 1)
 
+    this.pauseAudioVolume = createAudioVolumeMenuControls(this, { depth, width: 300 })
+
     this.pauseBtnResume = createSimpleMenuButton(this, 0, 0, 'Resume', () => {
       this.setPaused(false)
     }, { width: 300 })
-    this.pauseBtnQuit = createSimpleMenuButton(this, 0, 0, 'Return to Mothership', () => {
-      this.quitLevelFromPause()
-    }, { width: 300 })
-    this.pauseBtnQuit.btn.setFillStyle(0x3a4f66)
-    this.pauseBtnQuit.btn.setStrokeStyle(2, 0x8fa6bd, 0.9)
 
-    for (const item of [this.pauseBtnResume, this.pauseBtnQuit]) {
+    for (const item of [this.pauseBtnResume]) {
       item.btn.setScrollFactor(0)
       item.text.setScrollFactor(0)
       item.shadow.setScrollFactor(0)
@@ -54,17 +59,18 @@ export const pauseMethods = {
       item.shadow.setDepth(depth + 1)
     }
 
-    this.pauseMenuButtons = [this.pauseBtnResume.btn, this.pauseBtnQuit.btn]
+    this.pauseMenuButtons = [
+      ...this.pauseAudioVolume.buttons,
+      this.pauseBtnResume.btn
+    ]
     this.pauseMenuItems = [
       this.pauseOverlay,
       this.pauseTitle,
       this.pauseHint,
+      ...this.pauseAudioVolume.menuItems,
       this.pauseBtnResume.shadow,
       this.pauseBtnResume.btn,
-      this.pauseBtnResume.text,
-      this.pauseBtnQuit.shadow,
-      this.pauseBtnQuit.btn,
-      this.pauseBtnQuit.text
+      this.pauseBtnResume.text
     ]
 
     this.pauseMenuKeys = this.input.keyboard.addKeys({
@@ -97,34 +103,33 @@ export const pauseMethods = {
 
     this.pauseOverlay.setPosition(cx, cy)
     this.pauseOverlay.setSize(width, height)
-    this.pauseTitle.setPosition(cx, cy - 118)
-    this.pauseHint.setPosition(cx, cy + 118)
-
-    this.pauseBtnResume.btn.setPosition(cx, cy - 24)
-    this.pauseBtnResume.text.setPosition(cx, cy - 24)
-    this.pauseBtnResume.shadow.setPosition(cx + 2, cy - 21)
-
-    this.pauseBtnQuit.btn.setPosition(cx, cy + 44)
-    this.pauseBtnQuit.text.setPosition(cx, cy + 44)
-    this.pauseBtnQuit.shadow.setPosition(cx + 2, cy + 47)
+    this.pauseTitle.setPosition(cx, cy - 142)
+    layoutAudioVolumeRows(this.pauseAudioVolume.rows, cx, cy - 58, 52)
+    this.pauseBtnResume.btn.setPosition(cx, cy + 46)
+    this.pauseBtnResume.text.setPosition(cx, cy + 46)
+    this.pauseBtnResume.shadow.setPosition(cx + 2, cy + 49)
+    this.pauseHint.setPosition(cx, cy + 112)
   },
 
   setPauseMenuVisible (visible) {
     for (const item of this.pauseMenuItems ?? []) {
       item.setVisible(visible)
     }
+
+    if (visible) {
+      this.pauseAudioVolume?.refreshLabels()
+    }
   },
 
   applyPauseButtonSelection (btn, selected) {
-    const isQuit = btn === this.pauseBtnQuit.btn
     if (selected) {
       btn.setStrokeStyle(3, 0xd6ecff, 1)
-      btn.setFillStyle(isQuit ? 0x4d6580 : 0x3f7b49)
+      btn.setFillStyle(0x3f7b49)
       return
     }
 
-    btn.setStrokeStyle(2, isQuit ? 0x8fa6bd : 0x3f7b49, 0.9)
-    btn.setFillStyle(isQuit ? 0x3a4f66 : 0x2b5e35)
+    btn.setStrokeStyle(2, 0x3f7b49, 0.9)
+    btn.setFillStyle(0x2b5e35)
   },
 
   movePauseSelectionDirection (direction) {
@@ -144,16 +149,27 @@ export const pauseMethods = {
   },
 
   activatePauseSelection () {
-    if (this.selectedPauseButtonIndex === 0) {
-      this.setPaused(false)
+    const selectedBtn = this.pauseMenuButtons[this.selectedPauseButtonIndex]
+
+    if (isVolumeMenuButton(selectedBtn)) {
       return
     }
 
-    this.quitLevelFromPause()
+    this.setPaused(false)
   },
 
   pollPauseGamepad (delta, pad) {
     pollDirectionalMenuGamepad(delta, pad, this.pauseGamepadNavState, (direction) => {
+      const selectedBtn = this.pauseMenuButtons[this.selectedPauseButtonIndex]
+      if (tryAdjustAudioVolume(this, selectedBtn, direction)) {
+        this.pauseAudioVolume?.refreshLabels()
+        return
+      }
+
+      if (direction === 'left' || direction === 'right') {
+        return
+      }
+
       this.movePauseSelectionDirection(direction)
     })
 
@@ -170,10 +186,18 @@ export const pauseMethods = {
       this.movePauseSelectionDirection('down')
     }
     if (Phaser.Input.Keyboard.JustDown(this.pauseMenuKeys.left) || Phaser.Input.Keyboard.JustDown(this.pauseMenuKeys.a)) {
-      this.movePauseSelectionDirection('left')
+      const selectedBtn = this.pauseMenuButtons[this.selectedPauseButtonIndex]
+      if (tryAdjustAudioVolume(this, selectedBtn, 'left')) {
+        this.pauseAudioVolume?.refreshLabels()
+        return
+      }
     }
     if (Phaser.Input.Keyboard.JustDown(this.pauseMenuKeys.right) || Phaser.Input.Keyboard.JustDown(this.pauseMenuKeys.d)) {
-      this.movePauseSelectionDirection('right')
+      const selectedBtn = this.pauseMenuButtons[this.selectedPauseButtonIndex]
+      if (tryAdjustAudioVolume(this, selectedBtn, 'right')) {
+        this.pauseAudioVolume?.refreshLabels()
+        return
+      }
     }
     if (Phaser.Input.Keyboard.JustDown(this.pauseMenuKeys.action) || Phaser.Input.Keyboard.JustDown(this.pauseMenuKeys.space)) {
       this.activatePauseSelection()
@@ -191,14 +215,22 @@ export const pauseMethods = {
     this.setPauseMenuVisible(paused)
 
     if (paused) {
+      getAudio(this)?.playSfx(AUDIO_KEYS.UI_PAUSE_OPEN)
+      getAudio(this)?.pauseMusicAndLoops()
       this.physics.world.pause()
       this.tweens.pauseAll()
+      for (const btn of this.pauseMenuButtons) {
+        this.applyPauseButtonSelection(btn, false)
+      }
+      this.selectedPauseButtonIndex = 0
       this.applyPauseButtonSelection(this.pauseMenuButtons[this.selectedPauseButtonIndex], true)
       const pad = getActiveGamepad(this)
       this.gamepadPauseWasDown = isGamepadPausePressed(pad)
       return
     }
 
+    getAudio(this)?.playSfx(AUDIO_KEYS.UI_PAUSE_CLOSE)
+    getAudio(this)?.resumeMusicAndLoops()
     this.physics.world.resume()
     this.tweens.resumeAll()
   },
@@ -209,13 +241,5 @@ export const pauseMethods = {
     }
 
     this.setPaused(!this.isPaused)
-  },
-
-  quitLevelFromPause () {
-    this.isPaused = false
-    this.setPauseMenuVisible(false)
-    this.physics.world.resume()
-    this.tweens.resumeAll()
-    this.quitLevel()
   }
 }

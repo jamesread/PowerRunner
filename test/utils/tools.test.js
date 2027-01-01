@@ -39,6 +39,11 @@ describe('tractor and scanner levels', () => {
     expect(getTractorBeamRange(3)).toBeGreaterThan(getTractorBeamRange(1))
   })
 
+  it('increases scanner range with level', () => {
+    expect(getScannerRange(3)).toBeGreaterThan(getScannerRange(1))
+    expect(getScannerRange(1)).toBe(840)
+  })
+
   it('clamps tractor level above max', () => {
     expect(getTractorBeamRange(99)).toBe(getTractorBeamRange(5))
   })
@@ -90,12 +95,20 @@ describe('getTractorEffectiveness', () => {
 })
 
 describe('getScannerMarkerColor', () => {
-  it('uses hazard color for hazard asteroids', () => {
-    expect(getScannerMarkerColor({ isHazard: true })).toBe(0xd35d5d)
+  it('uses hazard color for identified hazard asteroids', () => {
+    expect(getScannerMarkerColor({ isHazard: true, isIdentified: true })).toBe(0xd35d5d)
   })
 
-  it('uses resource color for mineable asteroids', () => {
-    expect(getScannerMarkerColor({ resourceType: 'iron' })).toBe(RESOURCE_COLORS.iron)
+  it('uses neutral color for unidentified hazard asteroids', () => {
+    expect(getScannerMarkerColor({ isHazard: true, isIdentified: false })).toBe(0x636970)
+  })
+
+  it('uses resource color for identified mineable asteroids', () => {
+    expect(getScannerMarkerColor({ resourceType: 'iron', isIdentified: true })).toBe(RESOURCE_COLORS.iron)
+  })
+
+  it('uses neutral color for unidentified asteroids', () => {
+    expect(getScannerMarkerColor({ resourceType: 'iron', isIdentified: false })).toBe(0x636970)
   })
 })
 

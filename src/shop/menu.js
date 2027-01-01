@@ -265,13 +265,23 @@ function layoutDeathScreen (scene) {
   const cx = width / 2
   const cy = height / 2
 
-  scene.txtTitle.setPosition(cx, cy - 80)
-  scene.txtLevel.setPosition(cx, cy - 28)
-  scene.btnNewGame.btn.setPosition(cx, cy + 36)
-  scene.btnNewGame.text.setPosition(cx, cy + 36)
-  scene.btnNewGame.shadow.setPosition(cx + 2, cy + 39)
-  scene.btnNewGame.btn.baseX = cx
-  scene.btnNewGame.btn.baseY = cy + 36
+  scene.txtTitle?.setPosition(cx, cy - 210)
+  scene.txtLevel?.setPosition(cx, cy - 168)
+  scene.txtScore?.setPosition(cx, cy - 132)
+  scene.txtRank?.setPosition(cx, cy - 100)
+  scene.txtBoardTitle?.setPosition(cx, cy - 68)
+
+  for (let index = 0; index < (scene.scoreboardRows?.length ?? 0); index++) {
+    scene.scoreboardRows[index].setPosition(cx, cy - 42 + (index * 20))
+  }
+
+  if (scene.btnNewGame) {
+    scene.btnNewGame.btn.setPosition(cx, cy + 188)
+    scene.btnNewGame.text.setPosition(cx, cy + 188)
+    scene.btnNewGame.shadow.setPosition(cx + 2, cy + 191)
+    scene.btnNewGame.btn.baseX = cx
+    scene.btnNewGame.btn.baseY = cy + 188
+  }
 
   if (scene.starfield?.bg) {
     scene.starfield.bg.setSize(width, height)
