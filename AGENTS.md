@@ -37,7 +37,7 @@ npm run test:watch # watch mode
 
 | Path | Covers |
 |------|--------|
-| `test/utils/` | Asteroid tiers, mining params, tractor/scanner math, geometry, viewport (high-DPI) maths |
+| `test/utils/` | Asteroid tiers, mining params, tractor/scanner math, geometry, viewport (high-DPI) maths, shield crossing |
 | `test/state/` | `GameState`, cargo/economy, fuel/battery |
 | `test/shop/` | Tech tree layout and scale-to-fit, shop prerequisites and purchases, starting economy balance |
 | `test/render/asteroid.test.js` | Mineral capacity, color helpers |

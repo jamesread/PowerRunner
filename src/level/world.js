@@ -15,7 +15,17 @@ import {
   shouldGrappleSoftDockShieldHit
 } from '../utils/grappleDock.js'
 import { shouldShieldDeflectOnly } from '../utils/asteroids.js'
+import { getShieldCrossing } from '../utils/shieldCrossing.js'
+import { getAudio } from '../audio/AudioManager.js'
+import { AUDIO_KEYS } from '../constants/audio.js'
 import { getViewSize, setViewBounds } from '../ui/viewport.js'
+
+// Dead band either side of the shield edge, so skimming it doesn't chatter.
+const SHIELD_CROSSING_MARGIN = 6
+// How long the shield brightens after the ship passes through it.
+const SHIELD_CROSSING_FLASH_MS = 650
+const SHIELD_COLOR = 0x8fcbe8
+const SHIELD_HIGHLIGHT_COLOR = 0xd6ecff
 
 export const worldMethods = {
   setupWorld () {
@@ -95,13 +105,70 @@ export const worldMethods = {
     }
 
     this.shieldPulseTimer += delta
+    this.updateShieldCrossing()
+
+    this.shieldFlashMs = Math.max(0, (this.shieldFlashMs ?? 0) - delta)
+    const flash = this.shieldFlashMs / SHIELD_CROSSING_FLASH_MS
     const pulse = 0.24 + (((Math.sin(this.shieldPulseTimer * 0.0035) + 1) / 2) * 0.22)
-    this.shieldGraphic.setStrokeStyle(2, 0x8fcbe8, pulse)
-    this.shieldGlow?.setStrokeStyle(10, 0x8fcbe8, pulse * 0.3)
+    this.shieldGraphic.setStrokeStyle(2 + (flash * 2), SHIELD_COLOR, Math.min(1, pulse + (flash * 0.5)))
+    this.shieldGlow?.setStrokeStyle(10 + (flash * 8), SHIELD_COLOR, (pulse * 0.3) + (flash * 0.2))
     // The barge holds station on idling engines.
     if (this.fieldMothershipThrusters) {
       drawMothershipThrusters(this.fieldMothershipThrusters, this.mothershipLayout, 0.6)
     }
+  },
+
+  // Plays a sound and lights the shield up when the ship passes through it.
+  updateShieldCrossing () {
+    if (!this.player?.active || this.isShipDestroying) {
+      return
+    }
+
+    const distance = Math.hypot(this.player.x - this.mothershipCenterX, this.player.y - this.mothershipCenterY)
+    const { inside, crossed } = getShieldCrossing(
+      this.playerInsideShield ?? null,
+      distance,
+      this.mothershipShieldRadius,
+      SHIELD_CROSSING_MARGIN
+    )
+    this.playerInsideShield = inside
+
+    if (crossed) {
+      this.onShipCrossedShield(inside)
+    }
+  },
+
+  onShipCrossedShield (entering) {
+    getAudio(this)?.playSfx(entering ? AUDIO_KEYS.SHIELD_ENTER : AUDIO_KEYS.SHIELD_EXIT, {
+      source: { x: this.player.x, y: this.player.y }
+    })
+    this.shieldFlashMs = SHIELD_CROSSING_FLASH_MS
+    this.spawnShieldRipple(this.player, { size: 22, scale: 4.5, duration: 620, width: 3 })
+    this.spawnShipShieldShimmer()
+  },
+
+  // A bright ring that washes over the ship as it passes through the shield.
+  spawnShipShieldShimmer () {
+    const player = this.player
+    const radius = (this.playerShipMetrics?.bodyRadius ?? 14) + 6
+    const shimmer = this.add.circle(player.x, player.y, radius)
+    shimmer.setStrokeStyle(3, SHIELD_HIGHLIGHT_COLOR, 0.9)
+    shimmer.setFillStyle(SHIELD_COLOR, 0.18)
+    shimmer.setDepth((player.depth ?? 0) + 1)
+
+    this.tweens.add({
+      targets: shimmer,
+      scale: 1.8,
+      alpha: 0,
+      duration: 450,
+      ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        if (player.active) {
+          shimmer.setPosition(player.x, player.y)
+        }
+      },
+      onComplete: () => shimmer.destroy()
+    })
   },
 
   repelAsteroidFromShield (asteroid, angle, speedScale = 1) {
@@ -118,24 +185,24 @@ export const worldMethods = {
     this.spawnShieldRipple(asteroid)
   },
 
-  // A ring spreading from the point on the shield edge nearest the asteroid.
-  spawnShieldRipple (asteroid) {
+  // A ring spreading from the point on the shield edge nearest the object.
+  spawnShieldRipple (object, options = {}) {
     if (!this.shieldGraphic) {
       return
     }
 
-    const angle = Math.atan2(asteroid.y - this.mothershipCenterY, asteroid.x - this.mothershipCenterX)
+    const angle = Math.atan2(object.y - this.mothershipCenterY, object.x - this.mothershipCenterX)
     const x = this.mothershipCenterX + (Math.cos(angle) * this.mothershipShieldRadius)
     const y = this.mothershipCenterY + (Math.sin(angle) * this.mothershipShieldRadius)
-    const ripple = this.add.circle(x, y, 14)
-    ripple.setStrokeStyle(2, 0xd6ecff, 0.85)
+    const ripple = this.add.circle(x, y, options.size ?? 14)
+    ripple.setStrokeStyle(options.width ?? 2, SHIELD_HIGHLIGHT_COLOR, 0.85)
     ripple.setDepth(-1)
 
     this.tweens.add({
       targets: ripple,
-      scale: 3.2,
+      scale: options.scale ?? 3.2,
       alpha: 0,
-      duration: 420,
+      duration: options.duration ?? 420,
       ease: 'Cubic.easeOut',
       onComplete: () => ripple.destroy()
     })

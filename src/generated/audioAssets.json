@@ -8,6 +8,8 @@
   "audio/sfx/grapple-attach.mp3",
   "audio/sfx/grappling-fire.mp3",
   "audio/sfx/score-tick.mp3",
+  "audio/sfx/shield-enter.mp3",
+  "audio/sfx/shield-exit.mp3",
   "audio/sfx/thruster-loop.mp3",
   "audio/sfx/ui-confirm.mp3",
   "audio/sfx/ui-select.mp3",

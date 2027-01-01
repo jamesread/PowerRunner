@@ -120,6 +120,8 @@ no water sounds, no wind in atmosphere.
 | `sfx/dock-approach.mp3` | 0.4 s | Near mothership dock range | `{global}` Docking alignment tone: pleasant but minimal proximity chime as mothership nears. |
 | `sfx/dock-clamp.mp3` | 0.5 s | Auto-dock / return to mothership | `{global}` Ship docks at mothership: heavy magnetic clamp, structural lock, airlock seal hiss. |
 | `sfx/undock-launch.mp3` | 0.8 s | Undock from mothership | `{global}` Undock and launch: clamp release clunk, brief thruster ignition, departure whoosh. |
+| `sfx/shield-enter.mp3` | 0.6 s | Ship flies in through the mothership's shield | `{global}` Passing inward through an energy shield: soft rising electric shimmer, brief static crackle, calm and safe. (A synthesised placeholder is in the repo.) |
+| `sfx/shield-exit.mp3` | 0.6 s | Ship flies out through the mothership's shield | `{global}` Passing outward through an energy shield: soft falling electric shimmer, brief static crackle, slightly colder. (A synthesised placeholder is in the repo.) |
 | `sfx/cargo-unload.mp3` | 0.4 s | Cargo unloading animation | `{global}` Cargo unloading into storage: conveyor clatter, ore tumbling into bins, one-shot not loop. |
 | `sfx/mothership-ambient.mp3` | 30 s loop | Optional mothership layer | `{global}` Mothership interior ambience: distant machinery, ventilation, low station drone, safe industrial calm. |
 

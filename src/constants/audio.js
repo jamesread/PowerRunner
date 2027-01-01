@@ -44,6 +44,8 @@ export const AUDIO_KEYS = {
   DOCK_CLAMP: 'dockClamp',
   UNDOCK_LAUNCH: 'undockLaunch',
   CARGO_UNLOAD: 'cargoUnload',
+  SHIELD_ENTER: 'shieldEnter',
+  SHIELD_EXIT: 'shieldExit',
   MOTHERSHIP_AMBIENT: 'mothershipAmbient',
 
   UI_SELECT: 'uiSelect',
@@ -112,6 +114,8 @@ export const AUDIO_MANIFEST = {
   [AUDIO_KEYS.DOCK_CLAMP]: { path: 'audio/sfx/dock-clamp.mp3', volume: 0.75 },
   [AUDIO_KEYS.UNDOCK_LAUNCH]: { path: 'audio/sfx/undock-launch.mp3', volume: 0.78 },
   [AUDIO_KEYS.CARGO_UNLOAD]: { path: 'audio/sfx/cargo-unload.mp3', volume: 0.62 },
+  [AUDIO_KEYS.SHIELD_ENTER]: { path: 'audio/sfx/shield-enter.mp3', volume: 0.5 },
+  [AUDIO_KEYS.SHIELD_EXIT]: { path: 'audio/sfx/shield-exit.mp3', volume: 0.5 },
   [AUDIO_KEYS.MOTHERSHIP_AMBIENT]: { path: 'audio/sfx/mothership-ambient.mp3', volume: 0.22, loop: true },
 
   [AUDIO_KEYS.UI_SELECT]: { path: 'audio/sfx/ui-select.mp3', volume: 0.45 },
