@@ -6,10 +6,12 @@ class GameState {
     this.score = 0
     // Level of the run in progress (level has already moved on to the next).
     this.runLevel = null
+    // A new pilot starts with nothing banked: the first run pays for the
+    // first upgrades.
     this.resources = {
-      iron: 18,
-      helium3: 10,
-      crystal: 4
+      iron: 0,
+      helium3: 0,
+      crystal: 0
     }
     this.endGirderCount = 1
     this.playerSpeed = 70

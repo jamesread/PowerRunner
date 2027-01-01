@@ -39,7 +39,7 @@ npm run test:watch # watch mode
 |------|--------|
 | `test/utils/` | Asteroid tiers, mining params, tractor/scanner math, geometry, viewport (high-DPI) maths |
 | `test/state/` | `GameState`, cargo/economy, fuel/battery |
-| `test/shop/` | Tech tree layout, shop prerequisites and purchases |
+| `test/shop/` | Tech tree layout and scale-to-fit, shop prerequisites and purchases, starting economy balance |
 | `test/render/asteroid.test.js` | Mineral capacity, color helpers |
 
 - Setup: `test/setup.js` resets `window.gameState` before each test
@@ -155,6 +155,9 @@ When not paused: movement → fuel → grapple → drilling → tractor → scan
 1. Add class in `src/shop/items.js` (extend `ShopItem`)
 2. Register in `MothershipScene` constructor
 3. Add node to `src/constants/techTree.js` (`TECH_TREE_LAYOUT`, `TECH_TREE_EDGES`)
+4. Add it to `test/shop/balance.test.js`. A new game starts with nothing banked and must not afford anything; a first run (30 to 50 units) should buy 2 to 5 upgrades. Crystal is scarce (about 10% of asteroids), so keep early crystal costs low.
+
+The tech tree shrinks to fit short screens (`src/shop/techTreeLayout.js`): rows inside a category close up first, then the buttons scale down, to no less than 0.6. Tech tree buttons carry `layoutScale`, which `layoutGuiButton` applies to the button and its labels.
 
 ### New level mechanic
 

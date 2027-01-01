@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import {
   getResourceAmount,
   addResource,
@@ -11,7 +11,14 @@ import {
   resetCargo
 } from '@/state/economy.js'
 
+// Bank a known amount: a new game starts with nothing banked.
+function bankStarterResources () {
+  window.gameState.resources = { iron: 18, helium3: 10, crystal: 4 }
+}
+
 describe('economy resources', () => {
+  beforeEach(bankStarterResources)
+
   it('reads and updates banked resources', () => {
     expect(getResourceAmount('iron')).toBe(18)
     addResource('iron', 5)
@@ -33,6 +40,8 @@ describe('economy resources', () => {
 })
 
 describe('cargo', () => {
+  beforeEach(bankStarterResources)
+
   it('adds cargo until the cap is reached', () => {
     window.gameState.cargoMaxUnits = 5
 

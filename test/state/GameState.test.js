@@ -10,7 +10,7 @@ describe('GameState', () => {
     expect(state.score).toBe(0)
     expect(state.runLevel).toBeNull()
     expect(state.runCargoLost).toBe(0)
-    expect(state.resources.iron).toBe(18)
+    expect(state.resources).toEqual({ iron: 0, helium3: 0, crystal: 0 })
     expect(state.fuelCurrent).toBe(PLAYER_FUEL_MAX_DEFAULT)
     expect(state.batteryCurrent).toBe(100)
     expect(state.cargoMaxUnits).toBe(50)

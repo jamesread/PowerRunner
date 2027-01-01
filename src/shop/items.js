@@ -36,8 +36,8 @@ class ShopItemEndGirderCount extends ShopItem {
     const nextTier = this.getTechLevel() + 1
 
     return {
-      iron: nextTier * 4,
-      helium3: nextTier * 2,
+      iron: nextTier * 6,
+      helium3: nextTier * 3,
       crystal: nextTier
     }
   }
@@ -58,9 +58,8 @@ class ShopItemRepair extends ShopItem {
 
   getCost () {
     return {
-      iron: 1,
-      helium3: 1,
-      crystal: 1
+      iron: 2,
+      helium3: 2
     }
   }
 
@@ -94,8 +93,8 @@ class ShopItemSpeed extends ShopItem {
     const nextTier = this.getTechLevel() + 1
 
     return {
-      iron: nextTier,
-      helium3: nextTier * 4
+      iron: nextTier * 2,
+      helium3: nextTier * 6
     }
   }
 }
@@ -117,7 +116,7 @@ class ShopItemHealth extends ShopItem {
     const nextTier = this.getTechLevel() + 1
 
     return {
-      iron: nextTier * 5
+      iron: nextTier * 8
     }
   }
 }
@@ -156,8 +155,8 @@ class ShopItemTractorBeam extends ShopItem {
     const nextLevel = window.gameState.tractorBeamLevel + 1
 
     return {
-      iron: nextLevel * 3,
-      helium3: nextLevel * 2,
+      iron: nextLevel * 5,
+      helium3: nextLevel * 3,
       crystal: nextLevel
     }
   }
@@ -197,8 +196,8 @@ class ShopItemShipScanner extends ShopItem {
     const nextLevel = window.gameState.scannerLevel + 1
 
     return {
-      iron: nextLevel * 2,
-      helium3: nextLevel * 3,
+      iron: nextLevel * 3,
+      helium3: nextLevel * 5,
       crystal: nextLevel * 2
     }
   }
@@ -242,8 +241,8 @@ class ShopItemHullNanobots extends ShopItem {
     const nextLevel = window.gameState.nanobotLevel + 1
 
     return {
-      iron: nextLevel * 3,
-      helium3: nextLevel * 2,
+      iron: nextLevel * 5,
+      helium3: nextLevel * 3,
       crystal: nextLevel * 2
     }
   }
@@ -292,8 +291,8 @@ class ShopItemFuelCapacity extends ShopItem {
     const nextLevel = window.gameState.fuelCapacityLevel + 1
 
     return {
-      iron: nextLevel * 4,
-      helium3: nextLevel * 3
+      iron: nextLevel * 6,
+      helium3: nextLevel * 5
     }
   }
 
@@ -341,7 +340,7 @@ class ShopItemBatteryCapacity extends ShopItem {
     const nextLevel = window.gameState.batteryCapacityLevel + 1
 
     return {
-      helium3: nextLevel * 2,
+      helium3: nextLevel * 3,
       crystal: nextLevel * 3
     }
   }
@@ -385,7 +384,7 @@ class ShopItemSupercapacitors extends ShopItem {
     const nextLevel = window.gameState.supercapacitorLevel + 1
 
     return {
-      helium3: nextLevel * 3,
+      helium3: nextLevel * 5,
       crystal: nextLevel * 4
     }
   }
@@ -429,8 +428,8 @@ class ShopItemGrappleWinch extends ShopItem {
     const nextLevel = window.gameState.grappleLevel + 1
 
     return {
-      iron: nextLevel * 3,
-      helium3: nextLevel * 2
+      iron: nextLevel * 5,
+      helium3: nextLevel * 3
     }
   }
 
@@ -469,7 +468,7 @@ class ShopItemDrillSpeed extends ShopItem {
     const nextLevel = window.gameState.drillSpeedLevel + 1
 
     return {
-      iron: nextLevel * 3,
+      iron: nextLevel * 5,
       crystal: nextLevel * 2
     }
   }
@@ -513,7 +512,7 @@ class ShopItemDrillYield extends ShopItem {
     const nextLevel = window.gameState.drillYieldLevel + 1
 
     return {
-      iron: nextLevel * 4,
+      iron: nextLevel * 6,
       crystal: nextLevel * 3
     }
   }
@@ -558,8 +557,8 @@ class ShopItemCargoHold extends ShopItem {
     const nextLevel = window.gameState.cargoHoldLevel + 1
 
     return {
-      iron: nextLevel * 5,
-      helium3: nextLevel
+      iron: nextLevel * 8,
+      helium3: nextLevel * 2
     }
   }
 
@@ -595,9 +594,9 @@ class ShopItemPulseLaser extends ShopItem {
 
   getCost () {
     return {
-      iron: 8,
-      helium3: 6,
-      crystal: 4
+      iron: 12,
+      helium3: 9,
+      crystal: 5
     }
   }
 }
@@ -624,8 +623,8 @@ class ShopItemExplosiveCharge extends ShopItem {
     const nextTier = this.getTechLevel() + 1
 
     return {
-      iron: 2 + (nextTier * 2),
-      helium3: 1 + nextTier,
+      iron: 3 + (nextTier * 3),
+      helium3: 2 + nextTier,
       crystal: 1 + nextTier
     }
   }
