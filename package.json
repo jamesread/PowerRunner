@@ -20,7 +20,9 @@
       "dist/",
       "tmp/",
       "scripts/",
-      "test/"
+      "test/",
+      "desktop/app/",
+      "desktop/release/"
     ]
   },
   "dependencies": {

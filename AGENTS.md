@@ -183,6 +183,18 @@ All art is `Graphics`-based — see `src/render/`. HUD elements use `setScrollFa
 
 ---
 
+## Desktop (Windows .exe) builds
+
+`desktop/` wraps the web build (`dist/`) in Electron. `main.cjs` serves it from an
+`app://` scheme so the build's root-relative URLs keep working.
+
+- Local: `make desktop-win` → `desktop/release/PowerRunner-<version>-windows-x64.exe`
+  (works on Linux too)
+- Release: push a `v*` tag; `.github/workflows/release.yml` builds the portable
+  .exe on `windows-latest` and attaches it to a GitHub release for that tag
+
+---
+
 ## Useful commands
 
 ```bash

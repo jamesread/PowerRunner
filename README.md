@@ -9,6 +9,13 @@
 
 </div>
 
+## Download
+
+Windows builds are attached to each [GitHub release](https://github.com/jamesread/PowerRunner/releases/latest).
+Download `PowerRunner-<version>-windows-x64.exe` and run it; it's a portable
+app, so there's nothing to install. The build isn't code-signed yet, so Windows
+SmartScreen may ask you to confirm with "More info" → "Run anyway".
+
 ## Screenshots
 
 ### Mothership tech tree

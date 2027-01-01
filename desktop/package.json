@@ -1,0 +1,33 @@
+{
+  "name": "powerrunner-desktop",
+  "productName": "PowerRunner",
+  "version": "0.0.0",
+  "description": "PowerRunner desktop build (Electron wrapper around the web build)",
+  "author": "jamesread",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "copy-web": "node copy-web.cjs",
+    "start": "npm run copy-web && electron .",
+    "dist:win": "npm run copy-web && electron-builder --win portable --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.jamesread.powerrunner",
+    "productName": "PowerRunner",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "app/**/*"
+    ],
+    "win": {
+      "target": "portable",
+      "artifactName": "PowerRunner-${version}-windows-x64.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  }
+}
