@@ -9,6 +9,7 @@ import { uiBoldTextStyle } from '../ui/textStyle.js'
 import { blendHexColor } from '../ui/hud.js'
 import { createDotTexture } from './textures.js'
 import { RESOURCE_TYPES, RESOURCE_COLORS } from '../constants/resources.js'
+import { getViewSize } from '../ui/viewport.js'
 
 // Soft round particles, generated once per game. Each is pre-coloured (hot
 // centre fading to a cooler edge) rather than tinted, because the Canvas
@@ -141,8 +142,8 @@ function layoutDamageVignette (scene, fx) {
     return
   }
 
-  const width = scene.scale.width || scene.sys.game.canvas.width
-  const height = scene.scale.height || scene.sys.game.canvas.height
+  const width = getViewSize(scene).width
+  const height = getViewSize(scene).height
   const bands = 10
   const band = 7
 

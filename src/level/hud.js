@@ -19,6 +19,7 @@ import {
 } from '../ui/resourceHud.js'
 import { uiTextStyle } from '../ui/textStyle.js'
 import { layoutDamageVignette } from '../render/fx.js'
+import { getViewSize } from '../ui/viewport.js'
 
 export const hudMethods = {
   registerLevelResizeHandler () {
@@ -52,8 +53,8 @@ export const hudMethods = {
       return
     }
 
-    const width = this.scale.width || this.sys.game.canvas.width
-    const height = this.scale.height || this.sys.game.canvas.height
+    const width = getViewSize(this).width
+    const height = getViewSize(this).height
     const left = HUD_MARGIN
     const right = width - HUD_MARGIN
     const top = HUD_MARGIN

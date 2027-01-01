@@ -37,7 +37,7 @@ npm run test:watch # watch mode
 
 | Path | Covers |
 |------|--------|
-| `test/utils/` | Asteroid tiers, mining params, tractor/scanner math, geometry |
+| `test/utils/` | Asteroid tiers, mining params, tractor/scanner math, geometry, viewport (high-DPI) maths |
 | `test/state/` | `GameState`, cargo/economy, fuel/battery |
 | `test/shop/` | Tech tree layout, shop prerequisites and purchases |
 | `test/render/asteroid.test.js` | Mineral capacity, color helpers |
@@ -170,6 +170,7 @@ All art is `Graphics`-based — see `src/render/`. HUD elements use `setScrollFa
 
 - **Text:** create every text style with `uiTextStyle(size, overrides)` or `uiBoldTextStyle(...)` from `src/ui/textStyle.js`, never an inline `fontFamily`. The UI font (Exo 2, OFL) is bundled in `res/fonts/` and `main()` waits for it to load before starting Phaser.
 - **HUD panels:** use `createHudText()` from `src/ui/hud.js`. Pass `{ meter: true }` for a gauge, and style it with `applyMeterHudStyle()`.
+- **Screen size and high-DPI:** the canvas renders at the screen's pixel density (`src/ui/viewport.js`, capped at 2×) and each scene's main camera is zoomed to match from its top-left corner. Lay everything out in CSS pixels: read the screen size with `getViewSize(scene)`, never `scene.scale.width/height` (those are device pixels). Set level camera bounds with `setViewBounds()`, not `camera.setBounds()`.
 
 ---
 

@@ -1,5 +1,6 @@
 import { SPACE_BG_COLOR, SPACE_ACCENT_COLOR } from '../constants/theme.js'
 import { createGradientTexture } from './textures.js'
+import { getViewSize } from '../ui/viewport.js'
 
 // A faint, static nebula behind the stars: a few large soft clouds at fixed
 // positions, drawn once into a texture and stretched to fill the screen.
@@ -21,8 +22,8 @@ function ensureNebulaTexture (scene) {
 }
 
 function createParallaxStarfield (scene, options = {}) {
-  const width = scene.scale.width || scene.sys.game.canvas.width
-  const height = scene.scale.height || scene.sys.game.canvas.height
+  const width = getViewSize(scene).width
+  const height = getViewSize(scene).height
   const speedMultiplier = options.speedMultiplier ?? 1
   const layerSpecs = options.layerSpecs ?? [
     { count: 58, speed: 10, minSize: 0.8, maxSize: 1.6, alpha: 0.42 },
@@ -86,8 +87,8 @@ function renderParallaxStarfield (scene, starfield, options = {}) {
     return
   }
 
-  const width = scene.scale.width || scene.sys.game.canvas.width
-  const height = scene.scale.height || scene.sys.game.canvas.height
+  const width = getViewSize(scene).width
+  const height = getViewSize(scene).height
   starfield.width = width
   starfield.height = height
   if (starfield.bg) {

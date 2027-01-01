@@ -10,6 +10,7 @@ import { getScore, formatExactScore } from '../utils/score.js'
 import { recordHighScore, formatOrdinal } from '../utils/highScores.js'
 import { uiTextStyle, uiBoldTextStyle } from '../ui/textStyle.js'
 import { getDeathSummary } from '../utils/deathSummary.js'
+import { getRenderScale, getViewSize } from '../ui/viewport.js'
 
 class DeathScene extends Phaser.Scene {
   constructor () {
@@ -23,8 +24,8 @@ class DeathScene extends Phaser.Scene {
     this.starfield = createParallaxStarfield(this)
     renderParallaxStarfield(this, this.starfield)
 
-    const width = this.scale.width || this.sys.game.canvas.width
-    const height = this.scale.height || this.sys.game.canvas.height
+    const width = getViewSize(this).width
+    const height = getViewSize(this).height
     const cx = width / 2
     const cy = height / 2
     const runLevel = window.gameState.runLevel ?? window.gameState.level
@@ -84,7 +85,8 @@ class DeathScene extends Phaser.Scene {
       const row = this.add.text(cx, cy - 30 + (index * 20), '', {
         fontFamily: 'monospace',
         fontSize: 15,
-        color: '#c9d3dc'
+        color: '#c9d3dc',
+        resolution: getRenderScale()
       })
       row.setOrigin(0.5)
       this.scoreboardRows.push(row)

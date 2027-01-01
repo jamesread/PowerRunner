@@ -15,6 +15,7 @@ import {
   isVolumeMenuButton
 } from '../ui/audioVolumeMenu.js'
 import { uiTextStyle, uiBoldTextStyle } from '../ui/textStyle.js'
+import { getViewSize } from '../ui/viewport.js'
 
 export const pauseMethods = {
   createPauseMenu () {
@@ -93,8 +94,8 @@ export const pauseMethods = {
       return
     }
 
-    const width = this.scale.width || this.sys.game.canvas.width
-    const height = this.scale.height || this.sys.game.canvas.height
+    const width = getViewSize(this).width
+    const height = getViewSize(this).height
     const cx = width / 2
     const cy = height / 2
 

@@ -78,6 +78,7 @@ import { MOTHERSHIP_SHIELD_RADIUS, DOCK_AUTO_DISTANCE_PX } from '../constants/as
 import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
 import { uiTextStyle, uiBoldTextStyle } from '../ui/textStyle.js'
+import { getViewSize } from '../ui/viewport.js'
 
 class MothershipScene extends Phaser.Scene {
   constructor () {
@@ -252,8 +253,8 @@ class MothershipScene extends Phaser.Scene {
   }
 
   layoutMothershipHud () {
-    const width = this.scale.width || this.sys.game.canvas.width
-    const height = this.scale.height || this.sys.game.canvas.height
+    const width = getViewSize(this).width
+    const height = getViewSize(this).height
 
     this.layoutResourceHud()
     this.refreshShipReadoutHud()
@@ -304,7 +305,7 @@ class MothershipScene extends Phaser.Scene {
 
   // Top right: resources, flush with the right edge.
   layoutResourceHud () {
-    const width = this.scale.width || this.sys.game.canvas.width
+    const width = getViewSize(this).width
 
     updateResourceHudBoxes(this.resourceHudBoxes, undefined, undefined, {
       rightX: width - HUD_MARGIN,
@@ -343,7 +344,7 @@ class MothershipScene extends Phaser.Scene {
       return
     }
 
-    const width = this.scale.width || this.sys.game.canvas.width
+    const width = getViewSize(this).width
     syncHudTextBox(this.txtLevel)
     placeHudBox(this.txtLevel, Math.round((width - this.txtLevel.hudBox.width) / 2), HUD_MARGIN)
   }
@@ -556,8 +557,8 @@ class MothershipScene extends Phaser.Scene {
       return
     }
 
-    const width = this.scale.width || this.sys.game.canvas.width
-    const height = this.scale.height || this.sys.game.canvas.height
+    const width = getViewSize(this).width
+    const height = getViewSize(this).height
     const cx = width / 2
     const cy = height / 2
 
@@ -1105,8 +1106,8 @@ class MothershipScene extends Phaser.Scene {
       this.mothershipGraphics = this.add.graphics()
     }
     const starbase = this.mothershipGraphics
-    const width = this.scale.width || this.sys.game.canvas.width
-    const height = this.scale.height || this.sys.game.canvas.height
+    const width = getViewSize(this).width
+    const height = getViewSize(this).height
     // Clear of the Tech Tree title above and the Undock button below.
     const undockHeight = this.btnNextLevel?.height ?? 64
     const layout = buildScreenMothershipLayout(width, height, {
@@ -1241,8 +1242,8 @@ class MothershipScene extends Phaser.Scene {
   // Gathers the mothership and docked ship into one container that zooms about
   // the ship, with the level's view of the mothership ready to fade in.
   createDockZoomGroup () {
-    const width = this.scale.width || this.sys.game.canvas.width
-    const height = this.scale.height || this.sys.game.canvas.height
+    const width = getViewSize(this).width
+    const height = getViewSize(this).height
     const shipCenter = this.getDockedShipCenter()
     const field = this.createFieldViewOverlay()
     field.setPosition(shipCenter.x, shipCenter.y)
@@ -1404,13 +1405,13 @@ class MothershipScene extends Phaser.Scene {
 
     if (position.region === 'bl') {
       position.x = 110
-      position.y = (this.scale.height || this.sys.game.canvas.height) - 50
+      position.y = getViewSize(this).height - 50
     }
 
     if (position.region === 'br') {
-      position.x = this.scale.width || this.sys.game.canvas.width
+      position.x = getViewSize(this).width
       position.x -= 150
-      position.y = (this.scale.height || this.sys.game.canvas.height) - 50
+      position.y = getViewSize(this).height - 50
     }
 
     return position

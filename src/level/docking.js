@@ -6,6 +6,7 @@ import { worldDistanceToMeters } from '../utils/tools.js'
 import { worldToScreenPoint, isScreenPointVisible, getScreenEdgePointFromAngle } from '../utils/geometry.js'
 import { HUD_PANEL_COLOR, HUD_PANEL_ALPHA, HUD_PANEL_BORDER_COLOR, HUD_TEXT_COLOR } from '../constants/theme.js'
 import { uiTextStyle } from '../ui/textStyle.js'
+import { getViewSize } from '../ui/viewport.js'
 
 export const dockingMethods = {
   createDockingNavHud () {
@@ -46,8 +47,8 @@ export const dockingMethods = {
       return
     }
 
-    const width = this.scale.width || this.sys.game.canvas.width
-    const height = this.scale.height || this.sys.game.canvas.height
+    const width = getViewSize(this).width
+    const height = getViewSize(this).height
     const camera = this.cameras.main
     const dockScreen = worldToScreenPoint(camera, this.dockingPortX, this.dockingPortY)
     const playerScreen = worldToScreenPoint(camera, this.player.x, this.player.y)

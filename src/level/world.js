@@ -15,18 +15,19 @@ import {
   shouldGrappleSoftDockShieldHit
 } from '../utils/grappleDock.js'
 import { shouldShieldDeflectOnly } from '../utils/asteroids.js'
+import { getViewSize, setViewBounds } from '../ui/viewport.js'
 
 export const worldMethods = {
   setupWorld () {
-    const viewW = this.scale.width || this.sys.game.canvas.width
-    const viewH = this.scale.height || this.sys.game.canvas.height
+    const viewW = getViewSize(this).width
+    const viewH = getViewSize(this).height
     this.worldWidth = Math.round(viewW * WORLD_SCALE)
     this.worldHeight = Math.round(viewH * WORLD_SCALE)
     this.worldCenterX = this.worldWidth / 2
     this.worldCenterY = this.worldHeight / 2
 
     this.physics.world.setBounds(0, 0, this.worldWidth, this.worldHeight)
-    this.cameras.main.setBounds(0, 0, this.worldWidth, this.worldHeight)
+    setViewBounds(this, 0, 0, this.worldWidth, this.worldHeight)
     this.mothershipCenterX = this.worldCenterX
     this.mothershipCenterY = this.worldCenterY
     this.mothershipLayout = buildLevelMothershipLayout(this.mothershipCenterX, this.mothershipCenterY)

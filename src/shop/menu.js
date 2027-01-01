@@ -7,6 +7,7 @@ import {
   TECH_TREE_LAYOUT
 } from '../constants/techTree.js'
 import { uiBoldTextStyle } from '../ui/textStyle.js'
+import { getViewSize } from '../ui/viewport.js'
 
 function getTechTreeNodePosition (techId) {
   const node = TECH_TREE_LAYOUT[techId]
@@ -259,8 +260,8 @@ function createSimpleMenuButton (scene, x, y, label, onClick, options = {}) {
 }
 
 function layoutDeathScreen (scene) {
-  const width = scene.scale.width || scene.sys.game.canvas.width
-  const height = scene.scale.height || scene.sys.game.canvas.height
+  const width = getViewSize(scene).width
+  const height = getViewSize(scene).height
   const cx = width / 2
   const cy = height / 2
 

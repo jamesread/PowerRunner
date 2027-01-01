@@ -6,6 +6,7 @@ import {
   LOADING_BAR_HEIGHT
 } from '../constants/loading.js'
 import { uiTextStyle, uiBoldTextStyle } from './textStyle.js'
+import { getViewSize } from './viewport.js'
 
 function createLoadingScreen (scene, options = {}) {
   const depth = options.depth ?? 10000
@@ -58,8 +59,8 @@ function createLoadingScreen (scene, options = {}) {
   let enterMenu = null
 
   const layout = () => {
-    const width = scene.scale.width || scene.sys.game.canvas.width
-    const height = scene.scale.height || scene.sys.game.canvas.height
+    const width = getViewSize(scene).width
+    const height = getViewSize(scene).height
     const cx = width / 2
     const cy = height / 2
 

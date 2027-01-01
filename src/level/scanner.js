@@ -10,6 +10,7 @@ import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
 import { hasBatteryCharge } from '../state/ship.js'
 import { uiTextStyle } from '../ui/textStyle.js'
+import { getViewSize } from '../ui/viewport.js'
 
 export const scannerMethods = {
   createScannerHud () {
@@ -58,8 +59,8 @@ export const scannerMethods = {
       return
     }
 
-    const width = this.scale.width || this.sys.game.canvas.width
-    const height = this.scale.height || this.sys.game.canvas.height
+    const width = getViewSize(this).width
+    const height = getViewSize(this).height
     const cx = width / 2
     const barY = height - 42
     const labelY = barY - 18
@@ -196,8 +197,8 @@ export const scannerMethods = {
       return
     }
 
-    const width = this.scale.width || this.sys.game.canvas.width
-    const height = this.scale.height || this.sys.game.canvas.height
+    const width = getViewSize(this).width
+    const height = getViewSize(this).height
     const camera = this.cameras.main
     const playerScreen = worldToScreenPoint(camera, this.player.x, this.player.y)
     const playerOnScreen = isScreenPointVisible(playerScreen.x, playerScreen.y, width, height)
