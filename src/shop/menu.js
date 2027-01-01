@@ -3,13 +3,13 @@ import {
   TECH_TREE_ORIGIN_X,
   TECH_TREE_ORIGIN_Y,
   TECH_TREE_COL_WIDTH,
-  TECH_TREE_ROW_HEIGHT,
-  TECH_TREE_LAYOUT
+  TECH_TREE_LAYOUT,
+  getTechTreeRowY
 } from '../constants/techTree.js'
 import { uiBoldTextStyle } from '../ui/textStyle.js'
 import { getViewSize } from '../ui/viewport.js'
 
-function getTechTreeNodePosition (techId) {
+function getTechTreeNodePosition (techId, compact = 0) {
   const node = TECH_TREE_LAYOUT[techId]
 
   if (!node) {
@@ -18,7 +18,7 @@ function getTechTreeNodePosition (techId) {
 
   return {
     x: TECH_TREE_ORIGIN_X + (node.col * TECH_TREE_COL_WIDTH),
-    y: TECH_TREE_ORIGIN_Y + (node.row * TECH_TREE_ROW_HEIGHT)
+    y: getTechTreeRowY(node.row, compact)
   }
 }
 

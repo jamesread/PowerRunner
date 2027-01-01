@@ -120,9 +120,11 @@ describe('directional menu navigation', () => {
 
   it('moves left and right to the nearest button on screen', () => {
     const healthIndex = 1
+    // Repair sits on Health's row, nearer than the buttons a row above or below.
+    const withRepair = [...buttons, makeTechButton('repair')]
 
-    expect(findMenuSelectionInDirection(buttons, healthIndex, 'right')).toBe(4)
-    expect(findMenuSelectionInDirection(buttons, healthIndex, 'left')).toBe(healthIndex)
+    expect(findMenuSelectionInDirection(withRepair, healthIndex, 'right')).toBe(withRepair.length - 1)
+    expect(findMenuSelectionInDirection(withRepair, healthIndex, 'left')).toBe(healthIndex)
   })
 
   it('prefers same-row neighbors when moving horizontally', () => {

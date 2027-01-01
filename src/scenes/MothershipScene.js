@@ -79,6 +79,7 @@ import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
 import { uiTextStyle, uiBoldTextStyle } from '../ui/textStyle.js'
 import { getViewSize } from '../ui/viewport.js'
+import { fitTechTreeLayout, scaleTechTreePoint } from '../shop/techTreeLayout.js'
 
 class MothershipScene extends Phaser.Scene {
   constructor () {
@@ -121,7 +122,29 @@ class MothershipScene extends Phaser.Scene {
   }
 
   getTechTreeButtonPosition (item) {
-    return getTechTreeNodePosition(item.getTechId())
+    return scaleTechTreePoint(getTechTreeNodePosition(item.getTechId(), this.techTreeCompact ?? 0), this.techTreeScale ?? 1)
+  }
+
+  // Shrinks the tech tree, when the screen is short or narrow, until it is
+  // clear of the Options and Undock buttons and inside the screen.
+  updateTechTreeScale () {
+    const view = getViewSize(this)
+    const obstacles = [this.btnOptions, this.btnNextLevel]
+      .filter((btn) => btn?.active)
+      .map((btn) => ({
+        left: btn.baseX - (btn.width / 2),
+        top: btn.baseY - (btn.height / 2),
+        right: btn.baseX + (btn.width / 2),
+        bottom: btn.baseY + (btn.height / 2)
+      }))
+
+    const layout = fitTechTreeLayout({
+      right: view.width,
+      bottom: view.height,
+      obstacles
+    })
+    this.techTreeScale = layout.scale
+    this.techTreeCompact = layout.compact
   }
 
   constructShopItem (i) {
@@ -197,6 +220,8 @@ class MothershipScene extends Phaser.Scene {
     registerFullscreenRefresh(this, this.refreshOptionsMenu)
     setResourceHudCostHighlight(this.resourceHudBoxes, null)
     this.layoutMothershipHud()
+    // Again, now the Options and Undock buttons have their final places.
+    this.layoutShopTree()
     this.refreshLevelHud()
 
     this.cameras.main.setAlpha(1)
@@ -283,7 +308,8 @@ class MothershipScene extends Phaser.Scene {
       return
     }
 
-    layoutHudTextRight(this.txtMothershipTitle, getTechTreeRightEdge(), 70)
+    const rightEdge = scaleTechTreePoint({ x: getTechTreeRightEdge(), y: 0 }, this.techTreeScale ?? 1).x
+    layoutHudTextRight(this.txtMothershipTitle, rightEdge, 70)
   }
 
   // Left column: hull, fuel, battery, one width, flush with the left edge.
@@ -705,10 +731,12 @@ class MothershipScene extends Phaser.Scene {
 
     const selected = options.selected === true
     const hover = options.hover === true
-    const lift = selected ? 5 : (hover && btn.launchHover ? 1 : 0)
+    // Tech tree buttons shrink with the tree on small screens.
+    const s = btn.layoutScale ?? 1
+    const lift = (selected ? 5 : (hover && btn.launchHover ? 1 : 0)) * s
     const cx = x
     const cy = y - lift
-    const halfW = btn.width / 2
+    const halfW = (btn.width * s) / 2
     const left = cx - halfW
 
     btn.setPosition(cx, cy)
@@ -716,20 +744,24 @@ class MothershipScene extends Phaser.Scene {
     btn.baseY = y
 
     if (btn.shadow) {
-      btn.shadow.setPosition(cx + (selected ? 3 : 2), cy + (selected ? 6 : 3))
-      btn.shadow.setScale(selected ? 1.05 : 1, selected ? 1.06 : 1)
+      btn.shadow.setPosition(cx + ((selected ? 3 : 2) * s), cy + ((selected ? 6 : 3) * s))
+      btn.shadow.setScale((selected ? 1.05 : 1) * s, (selected ? 1.06 : 1) * s)
     }
 
     if (selected) {
-      btn.setScale(1.05, 1.06)
+      btn.setScale(1.05 * s, 1.06 * s)
     } else {
-      btn.setScale(1, 1)
+      btn.setScale(s, s)
+    }
+
+    for (const label of [btn.titleLabel, btn.subtitleLabel, btn.levelLabel, btn.lockHintLabel]) {
+      label?.setScale(s)
     }
 
     if (btn.titleLabel) {
       if (btn.showCost) {
         btn.titleLabel.setOrigin(0, 0)
-        btn.titleLabel.setPosition(left + 14, cy - 21)
+        btn.titleLabel.setPosition(left + (14 * s), cy - (21 * s))
       } else if (btn.subtitleLabel) {
         btn.titleLabel.setOrigin(0.5, 0.5)
         btn.titleLabel.setPosition(cx, cy - 10)
@@ -745,25 +777,27 @@ class MothershipScene extends Phaser.Scene {
     }
 
     if (btn.showCost && btn.costIcons) {
-      let iconX = left + 18
-      const costY = cy + 10
+      let iconX = left + (18 * s)
+      const costY = cy + (10 * s)
 
       for (const resourceKey of RESOURCE_TYPES) {
         const icon = btn.costIcons[resourceKey]
         const text = btn.costValueTexts[resourceKey]
 
         if (icon?.visible) {
+          icon.setScale(s)
           icon.setPosition(iconX, costY)
           if (text) {
-            text.setPosition(iconX + 9, costY - 8)
-            iconX += 9 + text.width + 14
+            text.setScale(s)
+            text.setPosition(iconX + (9 * s), costY - (8 * s))
+            iconX += (9 + text.width + 14) * s
           }
         }
       }
     }
 
     if (btn.levelLabel) {
-      btn.levelLabel.setPosition(left + btn.width - 12, cy + 10)
+      btn.levelLabel.setPosition(left + ((btn.width - 12) * s), cy + (10 * s))
     }
 
     if (btn.lockHintLabel) {
@@ -771,7 +805,7 @@ class MothershipScene extends Phaser.Scene {
       const levelRoom = btn.levelLabel?.visible ? btn.levelLabel.width + 8 : 0
       const wrapWidth = Math.max(80, btn.width - (padX * 2) - levelRoom)
       btn.lockHintLabel.setOrigin(0, 0)
-      btn.lockHintLabel.setPosition(left + padX, cy + 4)
+      btn.lockHintLabel.setPosition(left + (padX * s), cy + (4 * s))
       btn.lockHintLabel.setWordWrapWidth(wrapWidth, true)
       btn.lockHintLabel.setAlign('left')
     }
@@ -1711,18 +1745,23 @@ class MothershipScene extends Phaser.Scene {
   }
 
   layoutShopTree () {
+    this.updateTechTreeScale()
+    const scale = this.techTreeScale
+
     for (const item of this.shopItems) {
       if (!item.button) {
         continue
       }
 
       const pos = this.getTechTreeButtonPosition(item)
+      item.button.layoutScale = scale
       this.setButtonPosition(item.button, pos.x, pos.y)
     }
 
     if (this.techTreeCategoryLabels) {
       for (const entry of this.techTreeCategoryLabels) {
-        const pos = getTechTreeCategoryLabelPosition(entry.category)
+        const pos = scaleTechTreePoint(getTechTreeCategoryLabelPosition(entry.category, this.techTreeCompact), scale)
+        entry.label.setScale(scale)
         entry.label.setPosition(pos.x, pos.y)
       }
     }
@@ -1739,7 +1778,12 @@ class MothershipScene extends Phaser.Scene {
     this.techTreeLinks.clear()
     const shopItemsByTechId = this.getShopItemsByTechId()
 
-    for (const divider of getTechTreeCategoryDividerSegments()) {
+    const scale = this.techTreeScale ?? 1
+
+    for (const segment of getTechTreeCategoryDividerSegments(this.techTreeCompact ?? 0)) {
+      const start = scaleTechTreePoint({ x: segment.leftX, y: segment.y }, scale)
+      const end = scaleTechTreePoint({ x: segment.rightX, y: segment.y }, scale)
+      const divider = { leftX: start.x, rightX: end.x, y: start.y }
       this.techTreeLinks.lineStyle(TECH_TREE_CATEGORY_DIVIDER_WIDTH, TECH_TREE_CATEGORY_DIVIDER_COLOR, TECH_TREE_CATEGORY_DIVIDER_ALPHA)
       this.techTreeLinks.beginPath()
       // Stop short of the docked ship and the mothership.
@@ -1758,10 +1802,10 @@ class MothershipScene extends Phaser.Scene {
       }
 
       const unlocked = toItem.isUnlocked(shopItemsByTechId)
-      const x1 = fromItem.button.x + (fromItem.button.width / 2) - 4
-      const y1 = fromItem.button.y
-      const x2 = toItem.button.x - (toItem.button.width / 2) + 4
-      const y2 = toItem.button.y
+      const x1 = fromItem.button.baseX + (((fromItem.button.width / 2) - 4) * scale)
+      const y1 = fromItem.button.baseY
+      const x2 = toItem.button.baseX - (((toItem.button.width / 2) - 4) * scale)
+      const y2 = toItem.button.baseY
       const midX = x1 + ((x2 - x1) * 0.5)
 
       this.techTreeLinks.lineStyle(2, unlocked ? 0x8fcbe8 : 0x56606b, unlocked ? 0.9 : 0.35)
