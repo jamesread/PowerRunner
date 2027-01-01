@@ -367,13 +367,17 @@ export class AudioManager {
     const existing = this.loops.get(key)
     if (existing) {
       existing.__baseVolume = volume
+      if (typeof options.rate === 'number' && Math.abs((existing.rate ?? 1) - options.rate) > 0.001) {
+        existing.setRate?.(options.rate)
+      }
       this.syncLoopPlayback(existing)
       return existing
     }
 
     const sound = soundManager.add(key, {
       loop: true,
-      volume: 0
+      volume: 0,
+      rate: options.rate ?? 1
     })
     sound.loop = true
     sound.__baseVolume = volume

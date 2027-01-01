@@ -167,6 +167,34 @@ function getAsteroidCraters (radius, seedOffset = 0) {
   return craters
 }
 
+function blendChannel (a, b, shift, t) {
+  const from = (a >> shift) & 0xff
+  const to = (b >> shift) & 0xff
+
+  return Math.round(from + ((to - from) * t)) << shift
+}
+
+/**
+ * Colours part way (t from 0 to 1) between two asteroid palettes, for fading
+ * an asteroid from one look to another. Keys only one palette has are taken
+ * as they are.
+ */
+function blendAsteroidColors (from, to, t) {
+  const amount = Math.max(0, Math.min(1, t))
+  const blended = { ...from, ...to }
+
+  for (const key of Object.keys(blended)) {
+    const a = from?.[key]
+    const b = to?.[key]
+
+    if (typeof a === 'number' && typeof b === 'number') {
+      blended[key] = (blendChannel(a, b, 16, amount) | blendChannel(a, b, 8, amount) | blendChannel(a, b, 0, amount)) >>> 0
+    }
+  }
+
+  return blended
+}
+
 /**
  * Draws a shaded asteroid, lit from the top left: a lighter facet towards the
  * light, a dark rim, and seeded craters with a lit lower-right lip.
@@ -217,5 +245,6 @@ export {
   getAsteroidInteractionRadius,
   getAsteroidMineralCapacity,
   getAsteroidCraters,
+  blendAsteroidColors,
   drawAsteroid
 }

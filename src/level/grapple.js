@@ -142,6 +142,8 @@ export const grappleMethods = {
       this.player.body.setBounce(0, 0)
     }
     this.syncPlayerToGrappleTarget()
+    // Docking with an unknown asteroid reveals what it is.
+    this.identifyAsteroid(this.grappleTarget, { fade: true })
     this.startDrilling()
   },
 

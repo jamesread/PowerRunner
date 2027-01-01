@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   shadeHexColor,
+  blendAsteroidColors,
   getAsteroidColorsForResource,
   UNIDENTIFIED_ASTEROID_COLORS,
   getAsteroidMineralCapacity,
@@ -131,5 +132,25 @@ describe('getAsteroidCraters', () => {
         expect(Math.hypot(crater.x, crater.y) + crater.r).toBeLessThan(0.75)
       }
     }
+  })
+})
+
+describe('blendAsteroidColors', () => {
+  const grey = { base: 0x000000, edge: 0x404040 }
+  const iron = { base: 0xff8000, edge: 0x404040, highlight: 0x123456 }
+
+  it('starts at the first palette and ends at the second', () => {
+    expect(blendAsteroidColors(grey, iron, 0).base).toBe(0x000000)
+    expect(blendAsteroidColors(grey, iron, 1).base).toBe(0xff8000)
+  })
+
+  it('blends each channel part way', () => {
+    expect(blendAsteroidColors(grey, iron, 0.5).base).toBe(0x804000)
+    expect(blendAsteroidColors(grey, iron, 0.5).edge).toBe(0x404040)
+  })
+
+  it('keeps colours only one palette has, and clamps t', () => {
+    expect(blendAsteroidColors(grey, iron, 0.5).highlight).toBe(0x123456)
+    expect(blendAsteroidColors(grey, iron, 2).base).toBe(0xff8000)
   })
 })

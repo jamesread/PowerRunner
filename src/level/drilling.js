@@ -1,4 +1,4 @@
-import { isDrillableAsteroid } from '../utils/asteroids.js'
+import { isDrillableAsteroid, isCollectOnlyAsteroid } from '../utils/asteroids.js'
 import { addToCargo } from '../state/economy.js'
 import { getAsteroidInteractionRadius } from '../render/asteroid.js'
 import {
@@ -12,10 +12,18 @@ import {
   getDrillHeadLabel,
   DRILL_HEAT_MAX
 } from '../utils/drillHeads.js'
-import { DRILL_HEAD_PULSE, DRILL_OVERHEAT_BLAST_RADIUS, DRILL_OVERHEAT_DAMAGE_MIN, DRILL_OVERHEAT_DAMAGE_MAX } from '../constants/drillHeads.js'
+import {
+  DRILL_HEAD_PULSE,
+  DRILL_OVERHEAT_BLAST_RADIUS,
+  DRILL_OVERHEAT_DAMAGE_MIN,
+  DRILL_OVERHEAT_DAMAGE_MAX,
+  DRILL_STALL_POPUP_MS,
+  DRILL_STALL_TEXT,
+  DRILL_STALL_TEXT_COLOR
+} from '../constants/drillHeads.js'
 import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
-import { emitDrillSparks, shakeCamera } from '../render/fx.js'
+import { emitDrillSparks, shakeCamera, floatText } from '../render/fx.js'
 
 export const drillingMethods = {
   cycleDrillHead () {
@@ -34,10 +42,18 @@ export const drillingMethods = {
     return 'Drill: ' + getDrillHeadLabel() + ' (C)'
   },
 
+  // Asteroids the drill runs against but cannot cut: hazards.
+  isDrillTooWeakFor (asteroid) {
+    return !!asteroid?.active && asteroid.isHazard && !isCollectOnlyAsteroid(asteroid)
+  },
+
   startDrilling () {
     const asteroid = this.grappleTarget
     if (!isDrillableAsteroid(asteroid)) {
       this.isDrilling = false
+      this.isDrillStalled = this.isDrillTooWeakFor(asteroid)
+      // The first "Drill too weak" shows straight away.
+      this.drillStallPopupMs = DRILL_STALL_POPUP_MS
       return
     }
 
@@ -57,6 +73,7 @@ export const drillingMethods = {
 
   stopDrilling () {
     this.isDrilling = false
+    this.isDrillStalled = false
     this.drillProgressMs = 0
     getAudio(this)?.stopLoop(AUDIO_KEYS.DRILL_LOOP)
 
@@ -151,7 +168,8 @@ export const drillingMethods = {
     }
 
     this.drillArm.clear()
-    if (!this.isDrilling || this.grappleState !== 'attached' || !this.grappleTarget?.active) {
+    const drillRunning = this.isDrilling || this.isDrillStalled
+    if (!drillRunning || this.grappleState !== 'attached' || !this.grappleTarget?.active) {
       return
     }
 
@@ -161,7 +179,11 @@ export const drillingMethods = {
     const noseOffset = this.playerShipMetrics.noseOffset
     const armStartX = this.player.x + (Math.cos(angle) * noseOffset * 0.35)
     const armStartY = this.player.y + (Math.sin(angle) * noseOffset * 0.35)
-    const reach = Math.min(getAsteroidInteractionRadius(asteroid) * 0.72, Math.hypot(asteroid.x - armStartX, asteroid.y - armStartY) - 4)
+    const fullReach = Math.min(getAsteroidInteractionRadius(asteroid) * 0.72, Math.hypot(asteroid.x - armStartX, asteroid.y - armStartY) - 4)
+    // A stalled bit judders against the surface instead of biting in.
+    const reach = this.isDrillStalled
+      ? fullReach - 2 - (Math.abs(Math.sin(this.drillPulseTimer * 0.045)) * 3)
+      : fullReach
     const armEndX = armStartX + (Math.cos(angle) * reach)
     const armEndY = armStartY + (Math.sin(angle) * reach)
     const pulse = (Math.sin(this.drillPulseTimer * 0.02) + 1) / 2
@@ -220,7 +242,7 @@ export const drillingMethods = {
     this.drillArm.fillCircle(sparkX, sparkY, 2)
     this.drillArm.fillCircle(armEndX - (Math.cos(angle) * 3), armEndY - (Math.sin(angle) * 3), 1.5)
 
-    if (delta > 0) {
+    if (delta > 0 && !this.isDrillStalled) {
       emitDrillSparks(this.fx, armEndX, armEndY, angle + Math.PI, asteroid.resourceType, delta)
     }
   },
@@ -239,6 +261,22 @@ export const drillingMethods = {
     }
   },
 
+  // The drill runs but cuts nothing: a repeating "Drill too weak" popup.
+  updateStalledDrill (delta) {
+    if (!this.grappleTarget?.active) {
+      this.stopDrilling()
+      return
+    }
+
+    this.drillStallPopupMs = (this.drillStallPopupMs ?? 0) + delta
+    if (this.drillStallPopupMs >= DRILL_STALL_POPUP_MS && this.player?.active) {
+      this.drillStallPopupMs = 0
+      floatText(this, this.player.x, this.player.y - 22, DRILL_STALL_TEXT, DRILL_STALL_TEXT_COLOR)
+    }
+
+    this.renderDrillArm(delta)
+  },
+
   updateDrilling (delta) {
     this.updateDrillHeatDecay(delta)
 
@@ -248,6 +286,11 @@ export const drillingMethods = {
     }
 
     this.drillPulseTimer += delta
+
+    if (this.isDrillStalled) {
+      this.updateStalledDrill(delta)
+      return
+    }
 
     if (!this.isDrilling) {
       this.renderDrillArm()
@@ -308,7 +351,7 @@ export const drillingMethods = {
         getAudio(this)?.playSfx(AUDIO_KEYS.MINERAL_DEPLETED, {
           source: { x: asteroid.x, y: asteroid.y }
         })
-        this.refreshAsteroidVisual(asteroid)
+        this.fadeAsteroidVisual(asteroid)
         this.removeScannedAsteroidMarker(asteroid)
         this.stopDrilling()
       }

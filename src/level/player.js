@@ -139,6 +139,7 @@ export const playerMethods = {
     this.grappleDetachAsteroid = null
     this.grappleDetachGraceMs = 0
     this.isDrilling = false
+    this.isDrillStalled = false
     this.drillProgressMs = 0
     this.drillPulseTimer = 0
     this.drillArm = this.add.graphics()

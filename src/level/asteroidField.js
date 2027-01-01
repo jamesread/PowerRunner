@@ -19,6 +19,7 @@ import {
 } from '../constants/asteroids.js'
 import {
   drawAsteroid,
+  blendAsteroidColors,
   getAsteroidColorsForResource,
   UNIDENTIFIED_ASTEROID_COLORS,
   getRandomAsteroidResourceType,
@@ -33,6 +34,9 @@ import { destroyColliders } from '../utils/physics.js'
 import { HUD_TEXT_STROKE_COLOR } from '../constants/theme.js'
 import { getResourceTextColor } from '../ui/resourceHud.js'
 import { uiBoldTextStyle } from '../ui/textStyle.js'
+
+// How long an asteroid takes to fade into its revealed or depleted colours.
+const ASTEROID_COLOR_FADE_MS = 900
 
 export const asteroidFieldMethods = {
   initMiningField () {
@@ -304,6 +308,7 @@ export const asteroidFieldMethods = {
     asteroid.drillHeat = 0
 
     drawAsteroid(asteroid, 0, 0, radius, colors, seedOffset)
+    asteroid.displayedColors = colors
     this.physics.world.enable(asteroid)
     asteroid.setPosition(x, y)
     asteroid.body.setCircle(asteroid.hullRadius, -asteroid.hullRadius, -asteroid.hullRadius)
@@ -521,27 +526,80 @@ export const asteroidFieldMethods = {
     return true
   },
 
+  // The colours an asteroid should show for what the player knows of it.
+  getAsteroidTargetColors (asteroid) {
+    if (asteroid.isDepleted) {
+      return DEPLETED_ASTEROID_COLORS
+    }
+
+    if (!asteroid.isIdentified) {
+      return UNIDENTIFIED_ASTEROID_COLORS
+    }
+
+    if (asteroid.isHazard) {
+      return asteroid.resourceColors ?? { base: 0xb63a2f, edge: 0x4b0f0f, crater: 0xe06a3d }
+    }
+
+    return asteroid.resourceColors ?? asteroid.asteroidColors
+  },
+
   refreshAsteroidVisual (asteroid) {
     if (!asteroid?.active) {
       return
     }
 
-    let colors = asteroid.asteroidColors
-    if (asteroid.isDepleted) {
-      colors = DEPLETED_ASTEROID_COLORS
-    } else if (!asteroid.isIdentified) {
-      colors = UNIDENTIFIED_ASTEROID_COLORS
-    } else if (asteroid.isHazard) {
-      colors = asteroid.resourceColors ?? { base: 0xb63a2f, edge: 0x4b0f0f, crater: 0xe06a3d }
-    } else if (asteroid.resourceColors) {
-      colors = asteroid.resourceColors
+    let colors = this.getAsteroidTargetColors(asteroid)
+    if (asteroid.colorFade) {
+      colors = blendAsteroidColors(asteroid.colorFade.from, colors, asteroid.colorFade.progress)
     }
 
+    asteroid.displayedColors = colors
     asteroid.clear()
     drawAsteroid(asteroid, 0, 0, asteroid.radius, colors, asteroid.seedOffset ?? 0)
   },
 
-  identifyAsteroid (asteroid) {
+  /**
+   * Fades an asteroid from the colours it shows now into the ones it should
+   * show, such as its resource colour once revealed or grey once depleted.
+   * Call it after changing what the asteroid should look like.
+   */
+  fadeAsteroidVisual (asteroid, duration = ASTEROID_COLOR_FADE_MS) {
+    if (!asteroid?.active) {
+      return
+    }
+
+    if (asteroid.colorFade) {
+      this.tweens.killTweensOf(asteroid.colorFade)
+    }
+
+    const fade = { from: asteroid.displayedColors ?? UNIDENTIFIED_ASTEROID_COLORS, progress: 0 }
+    asteroid.colorFade = fade
+    this.refreshAsteroidVisual(asteroid)
+
+    this.tweens.add({
+      targets: fade,
+      progress: 1,
+      duration,
+      ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        if (asteroid.colorFade === fade) {
+          this.refreshAsteroidVisual(asteroid)
+        }
+      },
+      onComplete: () => {
+        if (asteroid.colorFade === fade) {
+          asteroid.colorFade = null
+          this.refreshAsteroidVisual(asteroid)
+        }
+      }
+    })
+  },
+
+  /**
+   * Reveals what an asteroid is. With { fade: true } its colours and mineral
+   * count fade in rather than appearing at once.
+   */
+  identifyAsteroid (asteroid, options = {}) {
     if (!asteroid?.active || asteroid.isIdentified) {
       return
     }
@@ -555,8 +613,25 @@ export const asteroidFieldMethods = {
       (asteroid.isHazard
         ? { base: 0xb63a2f, edge: 0x4b0f0f, crater: 0xe06a3d }
         : getAsteroidColorsForResource(asteroid.resourceType ?? 'iron'))
-    this.refreshAsteroidVisual(asteroid)
+
+    if (options.fade) {
+      this.fadeAsteroidVisual(asteroid)
+    } else {
+      this.refreshAsteroidVisual(asteroid)
+    }
+
     this.revealAsteroidMinerals(asteroid)
+
+    if (options.fade && asteroid.mineralLabel?.active) {
+      this.tweens.killTweensOf(asteroid.mineralLabel)
+      asteroid.mineralLabel.setAlpha(0)
+      this.tweens.add({
+        targets: asteroid.mineralLabel,
+        alpha: 1,
+        duration: ASTEROID_COLOR_FADE_MS,
+        ease: 'Sine.easeInOut'
+      })
+    }
   },
 
   ensureAsteroidMineralLabel (asteroid) {

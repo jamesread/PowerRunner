@@ -1,5 +1,6 @@
 import { getAudio } from '../audio/AudioManager.js'
-import { AUDIO_KEYS } from '../constants/audio.js'
+import { AUDIO_KEYS, AUDIO_MANIFEST } from '../constants/audio.js'
+import { DRILL_STALL_RATE, DRILL_STALL_RATE_WOBBLE, DRILL_STALL_VOLUME_SCALE } from '../constants/drillHeads.js'
 import {
   SCANNER_HOLD_MS
 } from '../constants/tools.js'
@@ -60,7 +61,7 @@ export const audioMethods = {
 
     const thrusting = !!(this.isThrusting || this.isReverseThrusting || this.isEmergencyThrusting)
     audio.setLoop(AUDIO_KEYS.THRUSTER_LOOP, thrusting)
-    audio.setLoop(AUDIO_KEYS.DRILL_LOOP, !!this.isDrilling)
+    this.updateDrillLoopAudio(audio)
     audio.setLoop(AUDIO_KEYS.TRACTOR_LOOP, !!this.isTractorBeamActive)
     audio.setLoop(AUDIO_KEYS.GRAPPLE_REEL, this.grappleState === 'pulling')
     audio.setLoop(AUDIO_KEYS.NANOBOT_REPAIR, !!this.nanobotsActive)
@@ -78,6 +79,21 @@ export const audioMethods = {
     this.updateDockApproachAudio(audio)
     this.updateScannerChargeAudio(audio)
     audio.updateMiningHazardMusic(this)
+  },
+
+  // A stalled drill (on an asteroid it cannot cut) labours: the same loop,
+  // slowed right down, quieter and wobbling in pitch.
+  updateDrillLoopAudio (audio) {
+    if (this.isDrillStalled) {
+      const wobble = Math.sin((this.drillPulseTimer ?? 0) * 0.006) * DRILL_STALL_RATE_WOBBLE
+      audio.setLoop(AUDIO_KEYS.DRILL_LOOP, true, {
+        rate: DRILL_STALL_RATE + wobble,
+        volume: (AUDIO_MANIFEST[AUDIO_KEYS.DRILL_LOOP]?.volume ?? 1) * DRILL_STALL_VOLUME_SCALE
+      })
+      return
+    }
+
+    audio.setLoop(AUDIO_KEYS.DRILL_LOOP, !!this.isDrilling, { rate: 1 })
   },
 
   updateLevelWarningBeeps (audio, delta) {
