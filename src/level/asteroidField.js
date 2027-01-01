@@ -37,6 +37,12 @@ import { uiBoldTextStyle } from '../ui/textStyle.js'
 
 // How long an asteroid takes to fade into its revealed or depleted colours.
 const ASTEROID_COLOR_FADE_MS = 900
+// A mined-out asteroid's pieces hold this share of what it held, between them.
+const MINED_OUT_PIECE_YIELD = 0.5
+// Each piece is at least this much smaller in radius than its parent.
+const MINED_OUT_PIECE_SHRINK = 6
+const MINED_OUT_PIECE_SPEED_MIN = 20
+const MINED_OUT_PIECE_SPEED_MAX = 55
 
 export const asteroidFieldMethods = {
   initMiningField () {
@@ -282,7 +288,9 @@ export const asteroidFieldMethods = {
     const resourceColors = isHazard
       ? { base: 0xb63a2f, edge: 0x4b0f0f, crater: 0xe06a3d }
       : getAsteroidColorsForResource(resourceType ?? 'iron')
-    const colors = UNIDENTIFIED_ASTEROID_COLORS
+    // Pieces of an asteroid the player has already identified stay known.
+    const isIdentified = options.identified === true
+    const colors = isIdentified ? resourceColors : UNIDENTIFIED_ASTEROID_COLORS
 
     const asteroid = this.add.graphics()
     asteroid.radius = radius
@@ -299,16 +307,20 @@ export const asteroidFieldMethods = {
     asteroid.hullRadius = getAsteroidHullRadius(radius, seedOffset)
     asteroid.resourceColors = resourceColors
     asteroid.asteroidColors = colors
-    asteroid.mineralsTotal = getAsteroidMineralCapacity(radius, isHazard, isFragment)
+    const capacity = getAsteroidMineralCapacity(radius, isHazard, isFragment)
+    asteroid.mineralsTotal = capacity > 0 && options.mineralsTotal != null
+      ? Math.max(1, Math.min(capacity, Math.round(options.mineralsTotal)))
+      : capacity
     asteroid.mineralsRemaining = asteroid.mineralsTotal
     asteroid.isDepleted = false
     asteroid.isScanned = false
-    asteroid.isIdentified = false
+    asteroid.isIdentified = isIdentified
     asteroid.mineralsRevealed = false
     asteroid.drillHeat = 0
 
-    drawAsteroid(asteroid, 0, 0, radius, colors, seedOffset)
-    asteroid.displayedColors = colors
+    const shownColors = isIdentified ? this.getAsteroidTargetColors(asteroid) : colors
+    drawAsteroid(asteroid, 0, 0, radius, shownColors, seedOffset)
+    asteroid.displayedColors = shownColors
     this.physics.world.enable(asteroid)
     asteroid.setPosition(x, y)
     asteroid.body.setCircle(asteroid.hullRadius, -asteroid.hullRadius, -asteroid.hullRadius)
@@ -366,6 +378,11 @@ export const asteroidFieldMethods = {
 
     this.asteroids.push(asteroid)
     this.registerAsteroidAsteroidColliders(asteroid)
+
+    if (isIdentified) {
+      this.revealAsteroidMinerals(asteroid)
+    }
+
     return asteroid
   },
 
@@ -392,6 +409,7 @@ export const asteroidFieldMethods = {
     const x = asteroid.x
     const y = asteroid.y
     const resourceType = asteroid.resourceType
+    const identified = asteroid.isIdentified === true
     const speedMin = options.speedMin ?? 40
     const speedMax = options.speedMax ?? 120
     const fractureSettleMs = 900
@@ -420,6 +438,7 @@ export const asteroidFieldMethods = {
           angle: spawn.angle,
           speed: Phaser.Math.Between(speedMin, speedMax),
           spawnSettleMs: fractureSettleMs,
+          identified,
           ...spinOpts
         })
       }
@@ -440,6 +459,7 @@ export const asteroidFieldMethods = {
           angle: spawn.angle,
           speed: Phaser.Math.Between(speedMin, speedMax),
           spawnSettleMs: fractureSettleMs,
+          identified,
           ...spinOpts
         })
       }
@@ -465,6 +485,7 @@ export const asteroidFieldMethods = {
             angle: spawn.angle,
             speed: Phaser.Math.Between(speedMin, speedMax),
             spawnSettleMs: fractureSettleMs,
+            identified,
             ...spinOpts
           })
           continue
@@ -482,6 +503,7 @@ export const asteroidFieldMethods = {
           angle: spawn.angle,
           speed: Phaser.Math.Between(speedMin, speedMax),
           spawnSettleMs: fractureSettleMs,
+          identified,
           ...spinOpts
         })
       }
@@ -504,6 +526,7 @@ export const asteroidFieldMethods = {
           angle: spawn.angle,
           speed: Phaser.Math.Between(speedMin, speedMax),
           spawnSettleMs: fractureSettleMs,
+          identified,
           ...spinOpts
         })
       }
@@ -521,8 +544,69 @@ export const asteroidFieldMethods = {
       resourceUnits: 1,
       angle: spawn.angle,
       speed: Phaser.Math.Between(Math.min(speedMin, 60), Math.min(speedMax, 100)),
-      spawnSettleMs: fractureSettleMs
+      spawnSettleMs: fractureSettleMs,
+      identified
     })
+    return true
+  },
+
+  /**
+   * Breaks a mined-out asteroid into smaller pieces that can be mined again.
+   * Bigger asteroids leave small drillable rocks, each holding a share of
+   * what the parent held; small ones leave fragments to fly through and
+   * collect. Pieces keep the parent's resource, and stay identified if it
+   * was. Returns false, leaving the asteroid alone, when the field is full.
+   */
+  breakMinedOutAsteroid (asteroid, hitAngle) {
+    if (!asteroid?.active) {
+      return false
+    }
+
+    const radius = asteroid.radius
+    const count = getFractureChildCount(radius, false, this.asteroids.length, ASTEROID_FIELD_MAX_COUNT)
+    if (count <= 0) {
+      return false
+    }
+
+    this.prepareAsteroidForFracture(asteroid)
+
+    const x = asteroid.x
+    const y = asteroid.y
+    const resourceType = asteroid.resourceType ?? 'iron'
+    const identified = asteroid.isIdentified === true
+    const pieceMinerals = (asteroid.mineralsTotal * MINED_OUT_PIECE_YIELD) / count
+    const smallestDrillable = SMALL_ASTEROID_RADIUS_MAX + 1
+    const largestPiece = Math.min(MEDIUM_RADIUS - 2, radius - MINED_OUT_PIECE_SHRINK)
+    const drillablePieces = largestPiece >= smallestDrillable
+    const spinOpts = this.miningFieldParams
+      ? {
+          spinDurationMin: this.miningFieldParams.spinDurationMin,
+          spinDurationMax: this.miningFieldParams.spinDurationMax
+        }
+      : {}
+
+    this.removeAsteroidFromField(asteroid)
+    getAudio(this)?.playSfx(AUDIO_KEYS.ASTEROID_FRACTURE, { source: { x, y } })
+    asteroid.destroy()
+
+    for (let i = 0; i < count; i++) {
+      const pieceRadius = drillablePieces
+        ? Phaser.Math.Between(smallestDrillable, largestPiece)
+        : Phaser.Math.Between(FRAGMENT_RADIUS - 2, FRAGMENT_RADIUS + 3)
+      const spawn = this.getFractureChildSpawnPoint(x, y, radius, pieceRadius, hitAngle, i, count)
+      this.spawnAsteroid(spawn.x, spawn.y, pieceRadius, {
+        isFragment: !drillablePieces,
+        resourceType,
+        resourceUnits: 1,
+        mineralsTotal: drillablePieces ? pieceMinerals : undefined,
+        identified,
+        angle: spawn.angle,
+        speed: Phaser.Math.Between(MINED_OUT_PIECE_SPEED_MIN, MINED_OUT_PIECE_SPEED_MAX),
+        spawnSettleMs: 900,
+        ...spinOpts
+      })
+    }
+
     return true
   },
 
@@ -534,6 +618,11 @@ export const asteroidFieldMethods = {
 
     if (!asteroid.isIdentified) {
       return UNIDENTIFIED_ASTEROID_COLORS
+    }
+
+    // A known rock with nothing in it, such as rubble from a hazard.
+    if (!asteroid.isHazard && !asteroid.isFragment && asteroid.mineralsTotal <= 0) {
+      return DEPLETED_ASTEROID_COLORS
     }
 
     if (asteroid.isHazard) {

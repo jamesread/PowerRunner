@@ -131,6 +131,30 @@ export const drillingMethods = {
     shakeCamera(this, 1)
   },
 
+  // A mined-out asteroid breaks into smaller pieces that can be mined again.
+  // If the field is too full for more pieces, it stays whole and fades to the
+  // depleted colour instead.
+  finishMinedOutAsteroid (asteroid) {
+    asteroid.mineralsRemaining = 0
+    getAudio(this)?.playSfx(AUDIO_KEYS.MINERAL_DEPLETED, {
+      source: { x: asteroid.x, y: asteroid.y }
+    })
+    this.stopDrilling()
+
+    const awayFromShip = Math.atan2(asteroid.y - this.player.y, asteroid.x - this.player.x)
+    if (this.breakMinedOutAsteroid(asteroid, awayFromShip)) {
+      shakeCamera(this, 0.4)
+      this.renderDrillArm()
+      return
+    }
+
+    asteroid.isDepleted = true
+    this.fadeAsteroidVisual(asteroid)
+    this.removeScannedAsteroidMarker(asteroid)
+    this.updateAsteroidMineralLabel(asteroid)
+    this.renderDrillArm()
+  },
+
   triggerAsteroidOverheatExplosion (asteroid) {
     if (!asteroid?.active) {
       this.stopDrilling()
@@ -346,14 +370,8 @@ export const drillingMethods = {
       this.showCargoPickup(resourceType, extracted)
 
       if (asteroid.mineralsRemaining <= 0) {
-        asteroid.mineralsRemaining = 0
-        asteroid.isDepleted = true
-        getAudio(this)?.playSfx(AUDIO_KEYS.MINERAL_DEPLETED, {
-          source: { x: asteroid.x, y: asteroid.y }
-        })
-        this.fadeAsteroidVisual(asteroid)
-        this.removeScannedAsteroidMarker(asteroid)
-        this.stopDrilling()
+        this.finishMinedOutAsteroid(asteroid)
+        return
       }
 
       this.updateAsteroidMineralLabel(asteroid)

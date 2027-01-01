@@ -1,8 +1,10 @@
 const DRILL_MS_PER_UNIT = 450
+// Dark, burnt brown: spent or barren rock. Blue-grey is kept for rock the
+// player has not identified yet (UNIDENTIFIED_ASTEROID_COLORS).
 const DEPLETED_ASTEROID_COLORS = {
-  base: 0x636970,
-  edge: 0x42464c,
-  crater: 0x7a8088
+  base: 0x4a3f37,
+  edge: 0x29221d,
+  crater: 0x5f5249
 }
 const FRAGMENT_RADIUS = 10
 const MEDIUM_RADIUS = 22
