@@ -18,7 +18,7 @@ import { getAudio } from '../audio/AudioManager.js'
 import { AUDIO_KEYS } from '../constants/audio.js'
 import { emitExhaust, flashDamageVignette, shakeCamera, floatText } from '../render/fx.js'
 import { RESOURCE_LABELS } from '../constants/resources.js'
-import { getResourceTextColor } from '../ui/resourceHud.js'
+import { createResourceIcon, getResourceTextColor } from '../ui/resourceHud.js'
 
 export const playerMethods = {
   onAsteroidHitPlayer (asteroid) {
@@ -90,13 +90,14 @@ export const playerMethods = {
     }
   },
 
-  // "+2 Iron" rising from the ship when cargo is collected.
+  // Resource icon and "+2 Iron" rising from the ship when cargo is collected.
   showCargoPickup (resourceType, amount) {
     if (!this.player?.active) {
       return
     }
 
-    floatText(this, this.player.x, this.player.y - 22, '+' + amount + ' ' + RESOURCE_LABELS[resourceType], getResourceTextColor(resourceType))
+    const icon = createResourceIcon(this, resourceType, 0, 0, 5)
+    floatText(this, this.player.x, this.player.y - 22, '+' + amount + ' ' + RESOURCE_LABELS[resourceType], getResourceTextColor(resourceType), icon)
   },
 
   createPlayer () {

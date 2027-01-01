@@ -243,26 +243,43 @@ function flashDamageVignette (scene, fx, strength = 1) {
   })
 }
 
-/** Floating text (such as "+1 Iron") that rises and fades out. */
-function floatText (scene, x, y, text, color) {
-  const label = scene.add.text(x, y, text, uiBoldTextStyle(14, {
+/**
+ * Floating text (such as "+1 Iron") that rises and fades out. An optional
+ * icon (a display object drawn around its own origin) sits to the left of
+ * the text and rises with it.
+ */
+function floatText (scene, x, y, text, color, icon = null) {
+  const label = scene.add.text(0, 0, text, uiBoldTextStyle(14, {
     color,
     stroke: HUD_TEXT_STROKE_COLOR,
     strokeThickness: 3
   }))
-  label.setOrigin(0.5, 1)
-  label.setDepth(14)
+  const popup = scene.add.container(x, y)
+  popup.setDepth(14)
+
+  if (icon) {
+    const iconSize = 12
+    const gap = 5
+    const left = -(iconSize + gap + label.width) / 2
+    icon.setPosition(left + (iconSize / 2), -label.height / 2)
+    label.setOrigin(0, 1)
+    label.setPosition(left + iconSize + gap, 0)
+    popup.add([icon, label])
+  } else {
+    label.setOrigin(0.5, 1)
+    popup.add(label)
+  }
 
   scene.tweens.add({
-    targets: label,
+    targets: popup,
     y: y - 34,
     alpha: 0,
     duration: 760,
     ease: 'Cubic.easeOut',
-    onComplete: () => label.destroy()
+    onComplete: () => popup.destroy()
   })
 
-  return label
+  return popup
 }
 
 export {
